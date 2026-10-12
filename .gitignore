@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# 编辑器临时/锁文件
+.~*
+*~
+
+# Python
+__pycache__/
+*.pyc
