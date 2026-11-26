@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "markitdown": {
+      "command": "/Users/lyp/.local/bin/uvx",
+      "args": ["--from", "markitdown-mcp", "markitdown-mcp"]
+    }
+  }
+}

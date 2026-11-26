@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 12 1144 874" width="1144" height="874" role="img" aria-label="墓碑治理：把删除压力摊开">
+  <defs>
+    <marker id="so-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ff8d9a"/>
+    </marker>
+    <marker id="so-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8de0b5"/>
+    </marker>
+    <marker id="so-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#65d7dc"/>
+    </marker>
+    <marker id="so-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ffd080"/>
+    </marker>
+
+    <pattern id="gbx" width="10" height="36" patternUnits="userSpaceOnUse">
+      <rect width="10" height="36" fill="#1b2431"/>
+      <path d="M3 15 L7 21 M7 15 L3 21" stroke="#4d5f74" stroke-width="1.2" stroke-linecap="round"/>
+    </pattern>
+  </defs>
+
+  <style>
+    .t   { font-family:"Noto Sans SC","PingFang SC",sans-serif; }
+    .kick{ font:700 15px "JetBrains Mono",monospace; letter-spacing:.1em; }
+    .sec { font:600 19px "Noto Sans SC","PingFang SC",sans-serif; fill:#f3f7fd; }
+    .st  { font:700 16px "Noto Sans SC","PingFang SC",sans-serif; fill:#f3f7fd; }
+    .lb  { font:700 13px "JetBrains Mono",monospace; fill:#dbe9fb; }
+    .bd  { font:13px "Noto Sans SC","PingFang SC",sans-serif; fill:#c3d4e8; }
+    .mn  { font:12px "JetBrains Mono",monospace; fill:#a9bad0; }
+    .ax  { font:11px "JetBrains Mono",monospace; fill:#7d8ea6; }
+    .bdg { font:700 11px "JetBrains Mono",monospace; }
+  </style>
+
+  <rect width="1200" height="900" fill="#08111f"/>
+
+  <text class="kick" x="40" y="42" fill="#65d7dc">SCALE OUT</text>
+  <text class="sec t" x="146" y="42">把删除压力摊开 —— 不是让一个点更快，而是让多个点一起干</text>
+  <text class="mn" x="40" y="70">前提：单点 GC &amp; compaction 的能力一定有上限。既然一个点清不完，就别让垃圾全堆在一个点上。</text>
+
+  <!-- ══════════ ① 分片维度 ══════════ -->
+  <text class="st t" x="40" y="114">① 分片维度：感知「范围性删除」，把它分散到多个分片</text>
+  <rect x="440" y="98" width="252" height="22" rx="11" fill="#ffd080"/>
+  <text class="bdg" x="566" y="114" text-anchor="middle" fill="#08111f">一片大荒漠 → 几片小荒漠</text>
+
+  <!-- before -->
+  <text class="lb" x="40" y="152">改造前</text>
+  <text class="ax" x="40" y="168">单分片</text>
+  <rect x="110" y="134" width="940" height="36" fill="#0d1520" stroke="#3c5876" stroke-width="1.5"/>
+  <rect x="185" y="135" width="700" height="34" fill="url(#gbx)"/>
+  <text class="ax" x="535" y="157" text-anchor="middle" fill="#ff8d9a">一段连续的垃圾数据区</text>
+  <path d="M187 190 H883" stroke="#ff8d9a" stroke-width="2.5" marker-end="url(#so-red)"/>
+  <text class="ax" x="535" y="207" text-anchor="middle" fill="#ff8d9a">单分片 GC 串行清理 —— 清不过来，LIST 一直横穿荒漠</text>
+  <text class="bd t" x="1062" y="157">1 个 GC</text>
+
+  <!-- transform arrow -->
+  <path d="M580 224 V246" stroke="#65d7dc" stroke-width="2.5" marker-end="url(#so-cyan)"/>
+  <text class="mn" x="600" y="242" fill="#65d7dc">检测到范围性删除 → 拆分 range</text>
+
+  <!-- after -->
+  <text class="lb" x="40" y="278">改造后</text>
+  <text class="ax" x="40" y="294">多分片</text>
+  <g>
+    <rect x="110" y="260" width="226" height="36" fill="#0d1520" stroke="#3c5876" stroke-width="1.5"/>
+    <rect x="135" y="261" width="175" height="34" fill="url(#gbx)"/>
+    <text class="ax" x="223" y="313" text-anchor="middle">分片 a</text>
+
+    <rect x="348" y="260" width="226" height="36" fill="#0d1520" stroke="#3c5876" stroke-width="1.5"/>
+    <rect x="373" y="261" width="175" height="34" fill="url(#gbx)"/>
+    <text class="ax" x="461" y="313" text-anchor="middle">分片 b</text>
+
+    <rect x="586" y="260" width="226" height="36" fill="#0d1520" stroke="#3c5876" stroke-width="1.5"/>
+    <rect x="611" y="261" width="175" height="34" fill="url(#gbx)"/>
+    <text class="ax" x="699" y="313" text-anchor="middle">分片 c</text>
+
+    <rect x="824" y="260" width="226" height="36" fill="#0d1520" stroke="#3c5876" stroke-width="1.5"/>
+    <rect x="849" y="261" width="175" height="34" fill="url(#gbx)"/>
+    <text class="ax" x="937" y="313" text-anchor="middle">分片 d</text>
+  </g>
+  <path d="M137 332 H308" stroke="#8de0b5" stroke-width="2.5" marker-end="url(#so-green)"/>
+  <path d="M375 332 H546" stroke="#8de0b5" stroke-width="2.5" marker-end="url(#so-green)"/>
+  <path d="M613 332 H784" stroke="#8de0b5" stroke-width="2.5" marker-end="url(#so-green)"/>
+  <path d="M851 332 H1022" stroke="#8de0b5" stroke-width="2.5" marker-end="url(#so-green)"/>
+  <text class="bd t" x="1062" y="284" fill="#8de0b5">4 个 GC</text>
+  <text class="bd t" x="1062" y="304" fill="#8de0b5">并发</text>
+
+  <rect x="110" y="352" width="940" height="34" rx="8" fill="rgba(141,224,181,.08)" stroke="#8de0b5"/>
+  <text class="bd t" x="132" y="374">垃圾总量没变，但<tspan fill="#8de0b5" font-weight="700">连续长度变成 1/4</tspan>，且四个分片可以并发清理 —— 范围扫描不再横穿整片荒漠。</text>
+
+  <line x1="40" y1="412" x2="1160" y2="412" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ ② RocksDB 维度 ══════════ -->
+  <text class="st t" x="40" y="450">② RocksDB 维度：某个实例 compaction 扛不住了，就把分片迁走</text>
+  <rect x="540" y="434" width="234" height="22" rx="11" fill="#82b9ff"/>
+  <text class="bdg" x="657" y="450" text-anchor="middle" fill="#08111f">感知垃圾生成压力 → 迁移</text>
+
+  <text class="ax" x="60" y="482">改造前 · Store A 的 compaction 能力已饱和</text>
+  <text class="ax" x="700" y="482">改造后 · 压力分摊到三个 RocksDB 实例</text>
+
+  <!-- before: 3 stores -->
+  <g>
+    <rect x="60" y="494" width="160" height="150" rx="10" fill="#132842" stroke="#ff8d9a" stroke-width="2.5"/>
+    <text class="lb" x="140" y="516" text-anchor="middle" fill="#ff8d9a">Store A</text>
+    <text class="ax" x="140" y="532" text-anchor="middle" fill="#ff8d9a">压力过大</text>
+    <rect x="76" y="542" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="76" y="562" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="76" y="582" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="76" y="602" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="76" y="622" width="128" height="16" fill="url(#gbx)"/>
+
+    <rect x="238" y="494" width="160" height="150" rx="10" fill="#132842" stroke="#3c5876"/>
+    <text class="lb" x="318" y="516" text-anchor="middle">Store B</text>
+    <text class="ax" x="318" y="532" text-anchor="middle">空闲</text>
+    <rect x="254" y="542" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="254" y="562" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="254" y="582" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="254" y="602" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="254" y="622" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+
+    <rect x="416" y="494" width="160" height="150" rx="10" fill="#132842" stroke="#3c5876"/>
+    <text class="lb" x="496" y="516" text-anchor="middle">Store C</text>
+    <text class="ax" x="496" y="532" text-anchor="middle">空闲</text>
+    <rect x="432" y="542" width="128" height="16" fill="url(#gbx)"/>
+    <rect x="432" y="562" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="432" y="582" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="432" y="602" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="432" y="622" width="128" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+  </g>
+
+  <path d="M600 569 H676" stroke="#ffd080" stroke-width="3" marker-end="url(#so-amber)"/>
+  <text class="mn" x="638" y="559" text-anchor="middle" fill="#ffd080">迁移分片</text>
+
+  <!-- after: 3 stores -->
+  <g>
+    <rect x="700" y="494" width="140" height="150" rx="10" fill="#132842" stroke="#8de0b5" stroke-width="1.5"/>
+    <text class="lb" x="770" y="516" text-anchor="middle" fill="#8de0b5">Store A</text>
+    <text class="ax" x="770" y="532" text-anchor="middle" fill="#8de0b5">已缓解</text>
+    <rect x="714" y="542" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="714" y="562" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="714" y="582" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="714" y="602" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="714" y="622" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+
+    <rect x="858" y="494" width="140" height="150" rx="10" fill="#132842" stroke="#8de0b5" stroke-width="1.5"/>
+    <text class="lb" x="928" y="516" text-anchor="middle" fill="#8de0b5">Store B</text>
+    <text class="ax" x="928" y="532" text-anchor="middle">承接 +1</text>
+    <rect x="872" y="542" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="872" y="562" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="872" y="582" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="872" y="602" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="872" y="622" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+
+    <rect x="1016" y="494" width="140" height="150" rx="10" fill="#132842" stroke="#8de0b5" stroke-width="1.5"/>
+    <text class="lb" x="1086" y="516" text-anchor="middle" fill="#8de0b5">Store C</text>
+    <text class="ax" x="1086" y="532" text-anchor="middle">承接 +1</text>
+    <rect x="1030" y="542" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="1030" y="562" width="112" height="16" fill="url(#gbx)"/>
+    <rect x="1030" y="582" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="1030" y="602" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+    <rect x="1030" y="622" width="112" height="16" fill="#0d1520" stroke="#2b3745" stroke-width=".8"/>
+  </g>
+
+  <rect x="60" y="662" width="1096" height="34" rx="8" fill="rgba(130,185,255,.08)" stroke="#82b9ff"/>
+  <text class="bd t" x="82" y="684">一个 store = 一个独立 RocksDB 实例。迁走几个高垃圾分片，是为了<tspan fill="#82b9ff" font-weight="700">防止该实例的 compaction 能力不足</tspan>而拖垮它上面所有分片。</text>
+
+  <line x1="40" y1="724" x2="1160" y2="724" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ 收口 ══════════ -->
+  <text class="kick" x="40" y="760" fill="#8de0b5">WHY</text>
+  <text class="sec t" x="106" y="760">这一招同时摊开了<tspan fill="#8de0b5" font-weight="700">两层</tspan>墓碑</text>
+
+  <rect x="60" y="778" width="345" height="94" rx="11" fill="#123447" stroke="#65d7dc" stroke-width="1.5"/>
+  <text class="st t" x="80" y="804" style="font:700 14px 'Noto Sans SC',sans-serif">缩短连续长度</text>
+  <text class="bd t" x="80" y="828">范围扫描不必横穿一整片荒漠，</text>
+  <text class="bd t" x="80" y="850">LIST 的比较次数随之下降。</text>
+
+  <rect x="427" y="778" width="345" height="94" rx="11" fill="#19352f" stroke="#8de0b5" stroke-width="1.5"/>
+  <text class="st t" x="447" y="804" style="font:700 14px 'Noto Sans SC',sans-serif">并发清理</text>
+  <text class="bd t" x="447" y="828">多个分片、多个 RocksDB 同时</text>
+  <text class="bd t" x="447" y="850">回收，整体处理速度成倍提升。</text>
+
+  <rect x="794" y="778" width="362" height="94" rx="11" fill="#132842" stroke="#ffd080" stroke-width="1.5"/>
+  <text class="st t" x="814" y="804" style="font:700 14px 'Noto Sans SC',sans-serif">提升整体弹性</text>
+  <text class="bd t" x="814" y="828">单点能力有上限是硬约束；</text>
+  <text class="bd t" x="814" y="850">摊开之后，天花板变成集群总和。</text>
+</svg>

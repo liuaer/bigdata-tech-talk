@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>对象存储技术与数据湖探索</title>
+  <style>
+    :root {
+      --bg: #08111f;
+      --bg-deep: #050b14;
+      --panel: rgba(16, 31, 52, .9);
+      --panel-soft: rgba(18, 39, 63, .64);
+      --line: rgba(150, 195, 239, .24);
+      --text: #f3f7fd;
+      --muted: #a9bad0;
+      --cyan: #65d7dc;
+      --blue: #82b9ff;
+      --green: #8de0b5;
+      --amber: #ffd080;
+      --red: #ff8d9a;
+      --shadow: 0 22px 70px rgba(0, 0, 0, .24);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    body::before {
+      position: fixed; inset: 0; z-index: -2; content: "";
+      background: radial-gradient(circle at 14% 13%, rgba(101, 215, 220, .13), transparent 28%),
+        radial-gradient(circle at 88% 84%, rgba(130, 185, 255, .12), transparent 30%),
+        linear-gradient(135deg, var(--bg-deep), var(--bg) 52%, #0b1728);
+    }
+    body::after {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none; content: ""; opacity: .16;
+      background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 34px 34px;
+    }
+
+    button { font: inherit; }
+    .deck { position: relative; width: 100%; height: 100%; }
+    .slide {
+      position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center;
+      padding: clamp(34px, 5vw, 78px) clamp(28px, 6vw, 104px) 88px; overflow: auto;
+    }
+    .slide.active { display: flex; animation: enter .2s ease-out; }
+    @keyframes enter { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+    .kicker {
+      margin: 0 0 15px; color: var(--cyan); font: 700 clamp(12px, 1.1vw, 18px)/1.2 "JetBrains Mono", monospace;
+      letter-spacing: .14em; text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2 { font-family: "Noto Sans SC", "PingFang SC", sans-serif; letter-spacing: -.035em; }
+    h1 { max-width: 1000px; margin-bottom: 25px; font-size: clamp(44px, 6.2vw, 88px); line-height: 1.08; }
+    h2 { max-width: 1200px; margin-bottom: clamp(18px, 2.6vh, 34px); font-size: clamp(28px, 3.5vw, 54px); line-height: 1.14; }
+    h3 { margin-bottom: 10px; color: var(--blue); font-size: clamp(17px, 1.5vw, 24px); }
+    .lead { max-width: 1080px; margin-bottom: 26px; color: #d5e3f5; font-size: clamp(19px, 1.9vw, 31px); line-height: 1.5; }
+    .sub { max-width: 1200px; margin: -6px 0 22px; color: var(--muted); font-size: clamp(15px, 1.32vw, 21px); line-height: 1.5; }
+    .muted { color: var(--muted); }
+    .accent { color: var(--cyan); }
+    .blue { color: var(--blue); }
+    .green { color: var(--green); }
+    .amber { color: var(--amber); }
+    .red { color: var(--red); }
+    .mono { font-family: "JetBrains Mono", "SFMono-Regular", monospace; }
+    .meta { display: flex; gap: 28px; color: var(--muted); font-size: clamp(15px, 1.25vw, 20px); }
+    .quote { max-width: 1140px; margin: 0; padding-left: 24px; border-left: 5px solid var(--cyan); color: #edf7ff; font-size: clamp(21px, 2.5vw, 40px); font-weight: 700; line-height: 1.38; }
+    /* 单行金句：字号收小、放宽容器，保证一行放得下 */
+    .quote.sm { max-width: 1320px; font-size: clamp(14px, 1.72vw, 27px); line-height: 1.35; }
+
+    .grid { display: grid; width: 100%; max-width: 1260px; gap: clamp(12px, 1.4vw, 20px); }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card, .side, .flow-item, .layer, .stat {
+      min-width: 0; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow);
+    }
+    .card { padding: clamp(15px, 1.7vw, 25px); border-radius: 12px; }
+    .card p { margin-bottom: 0; color: var(--muted); font-size: clamp(14px, 1.28vw, 20px); line-height: 1.5; }
+    .card p + p { margin-top: 9px; }
+    .card strong { color: var(--text); }
+    .value-card { border-top: 3px solid var(--blue); }
+    .value-card:nth-child(2) { border-top-color: var(--cyan); }
+    .value-card:nth-child(3) { border-top-color: var(--green); }
+    .value-card:nth-child(4) { border-top-color: var(--amber); }
+    ul, ol { max-width: 1200px; margin: 0; padding-left: 1.3em; font-size: clamp(17px, 1.7vw, 27px); line-height: 1.5; }
+    li + li { margin-top: 8px; }
+    li::marker { color: var(--cyan); }
+    .compact { font-size: clamp(14px, 1.25vw, 20px); line-height: 1.45; }
+    .compact li + li { margin-top: 6px; }
+
+    /* 章节过渡页 */
+    .sec-hero { display: flex; align-items: baseline; gap: clamp(18px, 2.4vw, 38px); }
+    .sec-num { color: rgba(101,215,220,.26); font: 900 clamp(96px, 15vw, 220px)/.82 "JetBrains Mono", monospace; letter-spacing: -.05em; }
+    .sec-body { flex: 1; min-width: 0; }
+    .sec-body h2 { margin-bottom: 16px; }
+
+    .flow { display: flex; width: 100%; max-width: 1260px; align-items: stretch; gap: 12px; }
+    .flow-item { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; padding: 18px 14px; border-radius: 11px; text-align: center; font-size: clamp(14px, 1.28vw, 21px); font-weight: 700; line-height: 1.35; }
+    .flow-item:not(:last-child)::after { position: absolute; right: -14px; top: 50%; z-index: 2; content: "›"; color: var(--cyan); font-size: 31px; transform: translateY(-52%); }
+    .stack { display: grid; width: 100%; max-width: 1200px; gap: 9px; }
+    .layer { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 18px; padding: 12px 18px; border-radius: 10px; }
+    .layer-label { color: var(--cyan); font: 800 clamp(13px, 1.14vw, 19px)/1.25 "JetBrains Mono", monospace; }
+    .layer-value { color: #dbe9fb; font-size: clamp(14px, 1.3vw, 21px); }
+
+    .split-callout { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 1240px; gap: 20px; }
+    .side { padding: 20px 24px; border-radius: 12px; }
+    .side.old { border-top: 4px solid var(--red); }
+    .side.new { border-top: 4px solid var(--green); }
+    .side.warn { border-top: 4px solid var(--amber); }
+    .side h3 { margin-top: 0; }
+    .side ul { font-size: clamp(14px, 1.3vw, 21px); }
+
+    .stat-row { display: flex; width: 100%; max-width: 1200px; gap: 14px; }
+    .stat { flex: 1; padding: 17px 19px; border-radius: 10px; }
+    .stat-value { color: var(--cyan); font: 800 clamp(26px, 3vw, 46px)/1 "JetBrains Mono", monospace; }
+    .stat-label { margin-top: 7px; color: var(--muted); font-size: clamp(13px, 1.15vw, 18px); line-height: 1.4; }
+    .stat.g .stat-value { color: var(--green); }
+    .stat.a .stat-value { color: var(--amber); }
+    .stat.r .stat-value { color: var(--red); }
+
+    .tag-row { display: flex; max-width: 1240px; flex-wrap: wrap; gap: 9px; }
+    .tag { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: rgba(101,215,220,.08); color: #dcecff; font: 13.5px/1.2 "JetBrains Mono", monospace; }
+    .callout { max-width: 1240px; padding: 15px 20px; border-left: 4px solid var(--amber); background: rgba(255,208,128,.08); color: #f3e4c7; font-size: clamp(14px, 1.3vw, 21px); line-height: 1.5; }
+    .callout.c { border-left-color: var(--cyan); background: rgba(101,215,220,.08); color: #dcf1f5; }
+    .callout.g { border-left-color: var(--green); background: rgba(141,224,181,.08); color: #ddf3e8; }
+    .callout.r { border-left-color: var(--red); background: rgba(255,141,154,.08); color: #f8dde1; }
+
+    .code {
+      max-width: 1240px; margin: 0; padding: 15px 20px; border: 1px solid var(--line); border-radius: 10px;
+      background: rgba(5,11,20,.7); color: #cfe0f4; font: clamp(12.5px, 1.15vw, 18px)/1.7 "JetBrains Mono", "SFMono-Regular", monospace;
+      white-space: pre; overflow-x: auto;
+    }
+
+    /* 图片 */
+    .asset-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .5fr); width: 100%; max-width: 1280px; gap: 22px; align-items: center; }
+    .asset-grid.wide { grid-template-columns: minmax(0, 1.9fr) minmax(240px, .45fr); }
+    .asset-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 1280px; gap: 16px; align-items: center; }
+    /* 两图并排：按高度对齐、宽度自适应，不产生 letterbox；源图较小，用 480px 限制放大倍数 */
+    .pair-row { display: flex; gap: 22px; width: 100%; justify-content: center; align-items: flex-start; }
+    .pair-row > div { min-width: 0; }
+    .slide.dense .pair-row .asset { width: auto; height: min(42vh, 450px); max-width: 100%; max-height: none; object-fit: contain; }
+    /* 并排图的图注：改为左对齐，多行之间左边缘才能对齐 */
+    .pair-row .asset-caption { text-align: left; }
+    /* 图下方的并排卡片：字号收小一档，与上方图片一起居中 */
+    .grid.two.undercards .card { padding: 13px 16px; border-radius: 10px; }
+    .grid.two.undercards h3 { margin-bottom: 6px; font-size: clamp(14px, 1.16vw, 19px); }
+    .grid.two.undercards .compact { font-size: clamp(12.5px, 1.02vw, 16.5px); line-height: 1.45; }
+    .grid.two.undercards .card p + p { margin-top: 6px; }
+    /* 上下布局：图在上、说明在下 */
+    .asset-stack { display: grid; width: 100%; max-width: 1400px; margin: 0 auto; gap: 15px; }
+    .asset-stack .asset, .slide.dense .asset-stack .asset { max-height: 56vh; }
+    .mini-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mini { min-width: 0; padding: 10px 13px; border: 1px solid var(--line); border-top: 2px solid var(--blue); border-radius: 9px; background: var(--panel); box-shadow: var(--shadow); }
+    .mini:nth-child(2) { border-top-color: var(--cyan); }
+    .mini:nth-child(3) { border-top-color: var(--green); }
+    .mini:nth-child(4) { border-top-color: var(--amber); }
+    .mini b { display: block; margin-bottom: 5px; color: var(--cyan); font: 800 clamp(12px, 1.02vw, 16px)/1.25 "JetBrains Mono", monospace; }
+    .mini span { color: #c3d4e8; font-size: clamp(10.5px, .93vw, 14px); line-height: 1.46; }
+    .asset { display: block; width: 100%; max-height: 52vh; object-fit: contain; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow); }
+    .asset.dark { background: var(--panel-soft); }
+    .asset.tall { max-height: 62vh; }
+    .asset-caption { margin: 8px 0 0; color: var(--muted); font-size: clamp(11.5px, 1vw, 16px); line-height: 1.35; text-align: center; }
+    .fig { width: 100%; max-width: 1280px; margin: 0 auto; }
+    /* 铺满页面：图自动撑满标题下方的剩余高度，按原比例缩放、不留白边 */
+    .fig.fill { flex: 1 1 auto; min-height: 0; max-width: none; display: flex; align-items: center; justify-content: center; }
+    .fig.fill .asset, .slide.dense .fig.fill .asset {
+      width: auto; height: 100%; max-width: 100%; max-height: none; object-fit: contain;
+    }
+    /* 图文页：内容较满时顶对齐，避免 flex 居中把标题挤出视口顶部 */
+    .slide.dense.tight { padding-top: 26px; padding-bottom: 30px; justify-content: flex-start; }
+    .slide.dense.tight .kicker { margin-bottom: 5px; }
+    .slide.dense.tight h2 { margin-bottom: 12px; font-size: clamp(22px, 2.5vw, 38px); }
+    /* 加宽的图文分栏：图片同时受列宽和视口高度约束，保证整页不滚动 */
+    /* 左列宽度 = 图片被 70vh 限高后的实际宽度（70vh × 图片宽高比），与图片锁死，
+       任何视口下都没有空列宽。各页用 --imgw 传自己的值 */
+    .asset-grid.big { max-width: none; grid-template-columns: min(var(--imgw, 106.7vh), 68%) minmax(240px, var(--rightw, 1fr)); gap: var(--colgap, 14px); align-items: start; justify-content: start; }
+    /* 右列自成 grid，卡片间距统一收紧 */
+    .asset-grid.big > div:last-child { display: grid; gap: 9px; align-content: start; }
+    .slide.dense .asset-grid.big .asset.crop2 {
+      /* width/height 都 auto，元素盒 == 图片盒，clip-path 的百分比才对得准 */
+      width: auto; height: auto; max-width: 100%; max-height: 70vh;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(1.50% 1.64% 1.20% 0.98% round 10px);
+    }
+    /* 第 11 页：image-4.png 白边更大（上40 下75 左41 右71）。
+       max-width 109.1% = 1/(1-3.05%-5.27%) 补偿左右白边，负 margin 把左侧白边拉出列外，
+       于是可见内容正好铺满列宽 */
+    .slide.dense .asset-grid.big .asset.crop3 {
+      width: auto; height: auto; max-width: 120.7%; max-height: 84vh;
+      margin-left: -2.14%;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(2.59% 4.24% 6.06% 2.01% round 10px);
+    }
+    /* 第 21 页：image-8.png 白边（上39 下40 左69 右73，原图 1444×1172）。
+       max-width 111.2% = 1/(1-4.9%-5.15%) 补偿左右白边，负 margin 把左侧白边拉出列外 */
+    .slide.dense .asset-grid.big .asset.crop4 {
+      width: auto; height: auto; max-width: 111.2%; max-height: 77vh;
+      margin-left: -5.45%;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(3.4% 5.15% 3.5% 4.9% round 10px);
+    }
+    /* 第 24 页：image-6.png 近正方（1394×1340，比例 1.040），白边 上40 下10 左13 右27。
+       上右各留 14px 后裁切，max-width 100.9% 补偿右侧，限高 81.4vh（原 74vh +10%） */
+    .slide.dense .asset-grid.big .asset.crop5 {
+      width: auto; height: auto; max-width: 100.9%; max-height: 81.4vh;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(1.94% 0.93% 0% 0% round 10px);
+    }
+    /* 第 29 页：image-12.png（882×766，比例 1.151），白边 上17 下29 左38 右29。
+       各边留 14px 后裁切，max-width 104.6% 补偿左右，负 margin 拉出左侧白边，限高 66vh */
+    .slide.dense .asset-grid.big .asset.crop6 {
+      width: auto; height: auto; max-width: 104.6%;
+      /* 72.6vh = 原 66vh 放大 10%；后一项是矮视口兜底，避免挤出 callout */
+      max-height: min(72.6vh, calc(100vh - 210px));
+      margin-left: -2.85%;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(0.39% 1.70% 1.96% 2.72% round 10px);
+    }
+    /* 右列里的数字徽章 */
+    .asset-grid.big .stat { padding: 13px 16px; }
+    .asset-grid.big .stat-value { font-size: clamp(22px, 2.1vw, 33px); }
+    .asset-grid.big .stat-label { margin-top: 5px; font-size: clamp(12px, .96vw, 15px); }
+
+    /* 第 30 页：image-15.png（800×437，比例 1.831），白边 上32 下24 左41 右29。
+       各边留 14px 后裁切，max-width 105.5% 补偿左右，负 margin 拉出左侧白边。
+       图很宽（1.831），限高压到 54vh 以免窄屏横向挤爆 */
+    .slide.dense .asset-grid.big .asset.crop9 {
+      width: auto; height: auto; max-width: 105.5%; max-height: 54vh;
+      margin-left: -3.57%;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(4.12% 1.88% 2.29% 3.38% round 10px);
+    }
+    /* 第 31 页：HCFS SDK.png 四边无白边，不需裁切；仅限高、去 letterbox */
+    .slide.dense .asset-grid.big .asset.fitgrid {
+      width: auto; height: auto; max-width: 100%; max-height: 56vh;
+    }
+
+    /* 右列的步骤条与代码块同步收紧 */
+    .asset-grid.big .stack { gap: 7px; }
+    .asset-grid.big .layer { padding: 9px 13px; gap: 12px; border-radius: 9px; }
+    .asset-grid.big .layer-value { font-size: clamp(12.5px, 1.03vw, 17px); }
+    .asset-grid.big .code { padding: 11px 14px; font-size: clamp(11px, .93vw, 15px); line-height: 1.6; }
+
+    /* 右列收紧：窄屏时卡片换行变多，是溢出的主因 */
+    .asset-grid.big .card { padding: 12px 14px; border-radius: 10px; }
+    .asset-grid.big .card h3 { margin-bottom: 5px; font-size: clamp(14px, 1.16vw, 19px); }
+    .asset-grid.big .compact { font-size: clamp(12.5px, 1vw, 16px); line-height: 1.42; }
+    .asset-grid.big .card p + p { margin-top: 6px; }
+    /* 放进窄右列的 callout：去掉 1240px 上限，字号跟随列宽收小 */
+    .asset-grid.big .callout { max-width: none; padding: 12px 15px; font-size: clamp(13px, 1.06vw, 17px); line-height: 1.45; }
+    /* 右列变窄的页面（第 21 页）字号回调大一档，窄列里才读得清 */
+    .asset-grid.big.bigtext .card h3 { font-size: clamp(16px, 1.34vw, 22px); }
+    .asset-grid.big.bigtext .compact { font-size: clamp(15px, 1.2vw, 19px); line-height: 1.5; }
+    /* 第 27 页右列是步骤条而非卡片，字号对齐 .sub（副标题），行高同步放开。
+       里面的说明文字用的是 .86em 相对单位，会跟着一起变大 */
+    .asset-grid.big.bigtext .layer-value { font-size: clamp(15px, 1.32vw, 21px); line-height: 1.45; }
+    .slide.dense.tight .asset-caption { margin-top: 5px; }
+
+    /* 去掉图片自带白边：clip-path 裁掉留白，宽度略放大以补回被裁的部分 */
+    .slide.dense .fig.fill .asset.crop {
+      width: 102.75%; height: auto; max-width: none; max-height: none;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(3.21% 1.07% 2.22% 1.58% round 10px);
+    }
+    /* 第 22 页：image-7.png 原始白边不匀（上40 下39 左60 右76，原图 1688×916）。
+       不裁到齐边，而是四边各留 30px 原图白边当白框：
+       inset = (原白边 - 30) / 原图边长，于是白框上下左右一样厚。
+       height 102.1% = 1/(1-1.09%-0.98%) 把被裁掉的部分补回来，白框外沿正好铺满 fig 高度 */
+    /* 白框之外再留 20px 呼吸空间：百分比高度按内容盒算，图会自己缩小让出这段留白 */
+    .slide.dense.figfull .fig.fill.clip { overflow: hidden; padding: var(--figpad, 20px); }
+    .slide.dense.figfull .fig.fill .asset.crop7 {
+      width: auto; height: 102.1%; max-width: 104.7%; max-height: none;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(1.09% 2.73% 0.98% 1.78% round 10px);
+    }
+    /* 第 27 页：image-10.png 几乎没有白边（只有上方 38px，左右下都贴边，原图 1034×948），
+       没法像第 22 页那样从原图里"留"出白框，所以白框改由容器 padding 画。
+       clip 掉上方那 38px（4.01%），再用负 margin 收掉留下的空隙，四边白框才一样厚。
+       margin -3.68% = 4.01% × (948/1034)：把"占高度 4.01%"换算成百分比 margin 所依据的宽度，
+       于是图无论缩放到多大都自洽，不跟 vh 耦合 */
+    .slide.dense .asset-grid.big .figframe {
+      padding: 20px; border-radius: 12px; background: #fff;
+      box-shadow: var(--shadow); overflow: hidden; line-height: 0;
+    }
+    .slide.dense .asset-grid.big .figframe .asset.crop10 {
+      display: block; width: 100%; height: auto; max-width: none; max-height: none;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(4.01% 0 0 0);
+      margin-top: -3.68%;
+    }
+    /* 第 16 页：文字在左、图在右的两栏。图很宽（image-5.png 1982×1028，内容比例 1.97），
+       所以右栏给得比左栏宽一点 */
+    .textfig {
+      display: grid; width: 100%; max-width: 1500px; margin: 0 auto;
+      grid-template-columns: minmax(260px, .7fr) minmax(0, 1.3fr);
+      gap: 18px; align-items: center;
+    }
+    /* 图在右栏里按列宽定尺寸（不再像铺满页时那样按高度）。
+       白边 上33 下17 左28 右26，下边只有 17px，所以四边各留 12px 当白框。
+       width 101.54% = 1/(1-0.81%-0.71%) 补回左右被裁掉的部分；
+       四个负 margin 把被裁掉的白边收出容器，于是可见内容正好铺满容器。
+       margin 的百分比都按容器宽度算（含竖直方向），所以任何列宽下都成立：
+         上 = 2.043% × 图高/容器宽 = 1.076%      下 = 0.486% × 同 = 0.256%
+         左 = 0.807% × 101.54%    = 0.820% */
+    .textfig .figpane { padding: 10px; overflow: hidden; line-height: 0; }
+    .textfig .figpane .asset.crop8 {
+      display: block; width: 101.54%; height: auto; max-width: none; max-height: none;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      clip-path: inset(2.043% 0.706% 0.486% 0.807% round 10px);
+      margin: -1.076% 0 -0.256% -0.820%;
+    }
+    /* 自绘 SVG：本身透明且已收紧 viewBox，去掉边框与底色，避免 letterbox 留白 */
+    .slide.dense .fig.fill .asset.svgfit {
+      width: auto; height: 100%; max-width: 100%; max-height: none;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    }
+    /* 用三类选择器，避免被后面的 .slide.dense 同权重覆盖 */
+    .slide.dense.figfull { padding-top: 20px; padding-bottom: 26px; justify-content: flex-start; }
+    .slide.dense.figfull .kicker { margin-bottom: 3px; }
+    .slide.dense.figfull h2 { margin-bottom: 7px; font-size: clamp(22px, 2.5vw, 38px); }
+
+    /* 表格 */
+    .table-wrap { width: 100%; max-width: 1300px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+    /* 全展开：不滚动，整表一次看完 */
+    .table-wrap.full { overflow: visible; }
+    .table-wrap.full table { font-size: clamp(11.5px, 1vw, 16px); }
+    .table-wrap.full th, .table-wrap.full td { padding: 8px 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: clamp(12px, 1.05vw, 17px); line-height: 1.38; }
+    th, td { padding: 9px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--cyan); background: rgba(101,215,220,.09); font-family: "JetBrains Mono", monospace; white-space: nowrap; }
+    td { color: #dce8f7; }
+    td:first-child { color: var(--text); font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    th:last-child, td:last-child { border-right: 0; }
+    tr.hl td { background: rgba(255,141,154,.09); }
+    tr.hl2 td { background: rgba(255,208,128,.08); }
+
+    .slide.dense h2 { margin-bottom: clamp(12px, 1.8vh, 20px); font-size: clamp(25px, 3vw, 46px); }
+    .slide.dense .asset { max-height: 44vh; }
+    .slide.dense { padding-top: clamp(30px, 4.4vw, 66px); padding-bottom: 78px; }
+
+    .footer-mark { position: fixed; bottom: 24px; left: 34px; z-index: 4; color: rgba(208,225,245,.58); font: 13px "JetBrains Mono", monospace; letter-spacing: .08em; }
+    .controls { position: fixed; right: 28px; bottom: 20px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8,17,31,.84); backdrop-filter: blur(12px); }
+    .controls button { width: 43px; height: 43px; border: 1px solid var(--line); border-radius: 10px; background: rgba(130,185,255,.06); color: var(--text); cursor: pointer; font-size: 24px; }
+    .controls button:hover:not(:disabled) { border-color: var(--cyan); background: rgba(101,215,220,.13); }
+    .controls button:disabled { cursor: default; opacity: .35; }
+    .page-number { min-width: 62px; color: var(--muted); font: 14px "JetBrains Mono", monospace; text-align: center; }
+    .progress { position: fixed; right: 0; bottom: 0; left: 0; z-index: 6; height: 3px; background: rgba(255,255,255,.09); }
+    .progress-bar { width: 0; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--blue)); transition: width .2s ease; }
+
+    @media (max-width: 900px) {
+      .slide { justify-content: flex-start; padding: 36px 22px 88px; }
+      .grid.two, .grid.three, .grid.four, .split-callout { grid-template-columns: 1fr; }
+      .asset-grid, .asset-grid.wide, .asset-pair { grid-template-columns: 1fr; }
+      .flow { flex-direction: column; }
+      .flow-item:not(:last-child)::after { display: none; }
+      .layer { grid-template-columns: 1fr; gap: 4px; }
+      .stat-row { flex-wrap: wrap; }
+      .stat { min-width: calc(50% - 7px); }
+      .sec-hero { flex-direction: column; gap: 4px; }
+      .footer-mark { display: none; }
+    }
+    @media print {
+      html, body { height: auto; overflow: visible; background: var(--bg); }
+      .slide { position: relative; display: flex !important; width: 100vw; height: 100vh; break-after: page; }
+      .controls, .progress, .footer-mark { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-live="polite">
+
+    <!-- 01 封面 -->
+    <section class="slide active">
+      <p class="kicker">OBJECT STORAGE · TECH TALK</p>
+      <h1>对象存储技术与数据湖探索</h1>
+      <p class="lead">从百度对象存储 BOS(baidu object storage) 入手，聊聊对象存储架构与云厂商在数据湖方面的探索</p>
+      <div class="meta"><span>技术分享</span><span>2026.09</span><span>jackeyhan(hanjie)</span></div>
+    </section>
+
+    <!-- 02 Agenda -->
+    <section class="slide">
+      <p class="kicker">AGENDA</p>
+      <h2>今天主要聚焦以下几个话题</h2>
+      <div class="grid two">
+        <article class="card value-card"><h3>01 · 背景</h3><p><strong>存储产品与对象存储</strong><br>对象存储是什么、存储产品矩阵、对比 HDFS</p></article>
+        <article class="card value-card"><h3>02 · 架构</h3><p><strong>对象存储架构</strong><br>BOS 与 TafDB 架构、为什么用 RocksDB、读写流程</p></article>
+        <article class="card value-card"><h3>03 · 问题</h3><p><strong>问题与挑战</strong><br>写热点、删除墓碑与 LIST 性能</p></article>
+        <article class="card value-card"><h3>04 · 发展</h3><p><strong>对象存储与数据湖</strong><br>层级 namespace、表格式、湖仓一体</p></article>
+      </div>
+    </section>
+
+    <!-- 03 章节过渡：背景 -->
+    <section class="slide">
+      <div class="sec-hero">
+        <div class="sec-num">01</div>
+        <div class="sec-body">
+          <p class="kicker">BACKGROUND</p>
+          <h2>背景：对象存储是什么</h2>
+          <p class="lead" style="margin-bottom:0">2006 年的一组设计取舍，决定了此后二十年所有的技术演进方向。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 对象存储是什么 -->
+    <section class="slide dense">
+      <p class="kicker">01 · WHAT</p>
+      <h2>2006 年，S3 向世人展示了什么是对象存储</h2>
+      <p class="sub">Amazon 发布 AWS，Simple Storage Service 作为其核心产品；最初用于解决内部电商系统存储图片、视频、网页数据的问题。</p>
+      <div class="grid four">
+        <article class="card value-card">
+          <h3>扩展性</h3>
+          <p>Web 时代图片视频增长迅速，系统要能快速扩展 —— 为此<strong class="red">舍弃了目录树</strong>。</p>
+        </article>
+        <article class="card value-card">
+          <h3>廉价</h3>
+          <p>大量文件需要长期存储，可用磁带 / HDD / SSD 多种介质 —— 为此<strong class="red">舍弃了延迟和随机写</strong>。</p>
+        </article>
+        <article class="card value-card">
+          <h3>命名空间扁平</h3>
+          <p>扁平同样服务于扩展性，且操作简单 —— key 可纯按哈希打散，<strong>没有父子关系要维护</strong>。</p>
+        </article>
+        <article class="card value-card">
+          <h3>HTTP API</h3>
+          <p>Web 互联网时代的需求，方便接入各种系统 —— 身份靠<strong>每个请求自带签名</strong>。</p>
+        </article>
+      </div>
+      <div class="callout" style="margin-top:20px">
+        扁平命名空间是整个体系的<strong>承重墙</strong>：它换来了扩展性，代价是 <span class="mono">rename</span> 不原子、<span class="mono">LIST</span> 又慢又贵、没有跨对象事务。
+      </div>
+    </section>
+
+    <!-- 05 存储产品矩阵 -->
+    <section class="slide dense">
+      <p class="kicker">01 · PRODUCT MATRIX</p>
+      <h2>百度云的存储产品矩阵</h2>
+      <div class="asset-stack">
+        <img class="asset" src="assets/image.png" alt="百度云存储产品矩阵">
+        <div class="mini-row">
+          <div class="mini">
+            <b>CFS</b>
+            <span>Cloud File Storage：POSIX 语义、托管 NFS/SMB 共享文件系统，docker / linux 挂载使用</span>
+          </div>
+          <div class="mini">
+            <b>PFS</b>
+            <span>Parallel Filesystem Service 并行文件系统：POSIX 语义、专用网络 + 专用硬件、提供并行吞吐，主要服务 HPC 与 AI 训练</span>
+          </div>
+          <div class="mini">
+            <b>Aries</b>
+            <span>由百度网盘的数据存储系统演变而来，负责 EC 与整合 SSD / HDD / 磁带各类介质，抽象成 volume</span>
+          </div>
+          <div class="mini">
+            <b>MetaDB / TafDB</b>
+            <span>分布式 KV 数据库，解决元数据问题，提供分布式事务</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 对比 HDFS -->
+    <section class="slide dense">
+      <p class="kicker">01 · POSITIONING</p>
+      <h2>对象存储 vs HDFS：同一年，相反的取舍</h2>
+      <p class="sub">Hadoop 独立成项目和 S3 发布都在 2006 年。对象存储为了拿到无限扩展丢掉了目录树，HDFS 则保住了目录树，丢掉了扩展性和成本。</p>
+      <div class="table-wrap full">
+        <table>
+          <thead><tr><th>维度</th><th>HDFS</th><th>对象存储</th></tr></thead>
+          <tbody>
+            <tr><td>客户假设</td><td>同一管理域内的可信客户端</td><td>公网上任意、互不信任的客户端</td></tr>
+            <tr><td>命名空间</td><td>树，常驻 NameNode 内存</td><td>扁平，key 哈希分片</td></tr>
+            <tr class="hl"><td>rename</td><td>原子，O(1) 元数据操作</td><td>复制 + 删除，O(n) 代价随数据量增长</td></tr>
+            <tr class="hl"><td>LIST</td><td>内存遍历，便宜</td><td>扫索引、分页，性能差</td></tr>
+            <tr><td>扩展上限</td><td>受 NameNode 堆约束</td><td>无理论上限（S3 公开数据 500 万亿对象、几百 EB）</td></tr>
+            <tr><td>协议 / 鉴权</td><td>文件语义</td><td>HTTP + 请求签名，权限体系复杂</td></tr>
+            <tr><td>延迟</td><td>几百us～ms 级</td><td>几十 ms 起，P99 长尾明显</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="quote sm" style="margin-top:12px">从 2026 年回头看，这 20 年的技术演变都是在补当初舍弃掉的东西。</p>
+    </section>
+
+    <!-- 07 章节过渡：架构 -->
+    <section class="slide">
+      <div class="sec-hero">
+        <div class="sec-num">02</div>
+        <div class="sec-body">
+          <p class="kicker">ARCHITECTURE</p>
+          <h2>对象存储的架构</h2>
+          <p class="lead" style="margin-bottom:0">对象存储是怎么做出来的</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 BOS 整体架构 -->
+    <section class="slide dense figfull">
+      <p class="kicker">02 · ARCHITECTURE</p>
+      <h2>BOS 整体架构</h2>
+      <div class="fig fill">
+        <img class="asset dark" src="assets/image-2.png" alt="BOS 整体架构：业务层、接入层、BOS 服务层、数据面与元数据面">
+      </div>
+    </section>
+
+    <!-- 09 TafDB 架构 -->
+    <section class="slide dense figfull">
+      <p class="kicker">02 · METADATA</p>
+      <h2>TafDB 整体架构</h2>
+      <div class="fig fill">
+        <img class="asset crop" src="assets/imageDownloadAddress.png" alt="TafDB 整体架构">
+      </div>
+    </section>
+
+    <!-- 10 为什么用 RocksDB -->
+    <section class="slide dense tight">
+      <p class="kicker">02 · WHY ROCKSDB</p>
+      <h2>为什么元数据面用 RocksDB？</h2>
+      <div class="asset-grid big">
+        <div>
+          <img class="asset crop2" src="assets/Pasted Graphic 2.png" alt="LSM-tree 结构">
+          <p class="asset-caption">LSM-tree：memtable 基于跳表，写入与查找都是 O(log n)</p>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:14px">
+            <h3>业界都怎么选</h3>
+            <p class="compact">
+              S3 元数据层用 <strong>DynamoDB</strong>；Azure 用<strong>自研 LSM-tree</strong>；
+              火山引擎 TOS 用 <strong>RocksDB 自研 KV</strong>；Google 对象存储用 <strong>Spanner</strong>（自研 SSTable，同样是 LSM 思想）。
+            </p>
+            <p class="compact">主流方案都基于<strong>分布式事务数据库</strong>，从根本上解决数据库中间件的扩展性问题 —— <span class="accent">起步几乎都用 RocksDB，然后逐渐深度改造</span>。</p>
+          </div>
+          <div class="card">
+            <h3 class="green">为什么合适</h3>
+            <p class="compact">写入和更新都是<strong>追加操作</strong>，顺序刷盘对磁盘友好，可以充分压榨硬件性能、延长硬件寿命。</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout r" style="margin-top:16px">
+        <strong>trade-off</strong>：compaction 带来性能抖动；<strong>墓碑问题影响 LIST 性能</strong> —— 这两笔账后面会专门讲。
+      </div>
+    </section>
+
+    <!-- 11 读写流程 -->
+    <section class="slide dense tight">
+      <p class="kicker">02 · REQUEST PATH</p>
+      <h2>读写流程</h2>
+      <div class="asset-grid big" style="--imgw:105.4vh; --rightw:460px; justify-content:center">
+        <div><img class="asset crop3" src="assets/image-4.png" alt="对象存储读写流程"></div>
+        <div>
+          <div class="stack">
+            <div class="layer" style="grid-template-columns:34px 1fr"><span class="layer-label">1</span><span class="layer-value">客户端生成签名</span></div>
+            <div class="layer" style="grid-template-columns:34px 1fr"><span class="layer-label">2</span><span class="layer-value">LB、鉴权、流控，查 Bucket 元信息</span></div>
+            <div class="layer" style="grid-template-columns:34px 1fr"><span class="layer-label">3</span><span class="layer-value">数据切分成一个个 volume，流式写入、落盘</span></div>
+            <div class="layer" style="grid-template-columns:34px 1fr"><span class="layer-label">4</span><span class="layer-value">写元数据</span></div>
+          </div>
+          <pre class="code" style="margin-top:12px">key   = dbID + tableID + indexID
+        + bucket + Object + … + 时钟
+
+value = ctime、mtime、
+        数据存放位置等</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 BOS vs BOSS -->
+    <section class="slide dense tight">
+      <p class="kicker">02 · BOS vs BOSS</p>
+      <h2>BOS vs BOSS：差异主要在元数据架构</h2>
+      <p class="sub">B 站的对象存储 BOSS，除了元数据架构不同，大体都差不多</p>
+      <div class="pair-row">
+        <div>
+          <img class="asset" src="assets/image-14.png" alt="BOSS 元数据：双写 MySQL 与 KV">
+          <p class="asset-caption"><strong class="blue">BOSS</strong>：元数据<strong>双写 MySQL 和 KV</strong> —— MySQL 负责加速 LIST，KV 负责点读点写</p>
+          <p class="asset-caption"><strong class="accent">BOS</strong>：早期也是这套双写架构，后来统一到<strong>一套分布式kv（TafDB）</strong></p>
+        </div>
+        <div>
+          <img class="asset" src="assets/image-13.png" alt="BOS 元数据：统一到 TafDB">
+        </div>
+      </div>
+      <div class="grid two undercards" style="margin:16px auto 0; max-width:calc(min(42vh, 450px) * 3.136 + 22px)">
+        <article class="card value-card">
+          <h3 class="blue">双写为什么好用</h3>
+          <p class="compact">两种引擎各取所长：<strong>有序表撑 LIST</strong>，<strong>KV 撑点读点写</strong>。在中等规模下，这是最省力的组合。</p>
+        </article>
+        <article class="card value-card">
+          <h3 class="red">规模上来之后为什么撑不住</h3>
+          <p class="compact">MySQL 会先遇到瓶颈：<strong>单表变大后性能下降</strong>，扩容只能倍扩；<strong>分表之后 LIST 需要归并多个分表</strong>。</p>
+          <p class="compact">而且双读双写带来的<strong>读写延迟</strong>和<strong>两套系统间的事务同步问题无法解决</strong> —— 没有跨系统的 ACID 保证。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 13 章节过渡：核心问题 -->
+    <section class="slide">
+      <div class="sec-hero">
+        <div class="sec-num">03</div>
+        <div class="sec-body">
+          <p class="kicker">CORE PROBLEMS</p>
+          <h2>两个核心的技术问题</h2>
+          <div class="grid two" style="max-width:1000px;margin-top:8px">
+            <article class="card value-card">
+              <h3>01 · 热点</h3>
+              <p><strong>为了支持有序 LIST，元数据必须保序</strong><br>而保序意味着顺序写的 key 会聚集到同一个 replica。</p>
+            </article>
+            <article class="card value-card">
+              <h3>02 · 删除墓碑</h3>
+              <p><strong>LSM-tree 把删除当成一次特殊的写入</strong><br>批量删除留下大片连续墓碑，直接拖慢 LIST。</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14 热点问题 -->
+    <section class="slide dense">
+      <p class="kicker">03 · HOTSPOT</p>
+      <h2>写热点：保序是因，聚集是果</h2>
+      <p class="sub">对象存储要高效支持按字典序列举对象（<span class="mono">ListObjects(prefix, marker, delimiter)</span>），元数据层就必须保留 key 的有序性。</p>
+      <pre class="code">bos://bucket/logs/2026/09/02/001
+
+replica1  →  [ …/2026/08/25/… ,  …/2026/08/27/… )
+replica2  →  [ …/2026/08/27/… ,  …/2026/08/29/… )
+replica3  →  [ …/2026/08/29/… ,  +∞ )            ←  所有新写入都落这里</pre>
+      <div class="split-callout" style="margin-top:18px">
+        <article class="side old">
+          <h3 class="red">写热点</h3>
+          <ul class="compact">
+            <li>持续写某个 prefix，就会导致某个 replica 压力不断增加</li>
+            <li>新写入的 key 字典序永远最大 → <strong>永远落在最右端那个分片</strong></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- 15 热点解法一：自动分裂 -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · HOTSPOT · SOLUTION 1</p>
+      <h2>BOS解法一 · 自动分裂</h2>
+      <p class="sub">master 侦测到分片过热或过大 → BE 侧<strong>原地分裂</strong>（几 ms 级，不拷数据、不切 raft log）→ balance 迁到低负载机器。</p>
+      <div class="fig fill">
+        <img class="asset svgfit" src="assets/分片热点与自动分裂.svg" alt="分片热点与自动分裂">
+      </div>
+      <div class="callout r" style="margin-top:12px">
+        <strong>但它治不好顺序写</strong>：新写入的 key 字典序永远最大，分裂后热点<strong>原封不动地转移到新的最右端</strong>。split 真正做的是把冷数据从热 range 里切出去 —— 是损害控制，不是治愈。
+      </div>
+    </section>
+
+    <!-- 16 热点解法二、三 -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · HOTSPOT · SOLUTION 2</p>
+      <h2>BOS解法二 · 预分裂，把 key 提前打散</h2>
+      <p class="sub">既然自动分裂只能损害控制，那就在 key 落到元数据层<strong>之前</strong>就把它打散 —— 这一层由厂商做进产品，业务在创建bucket的时候事先可以选择是否使用</p>
+      <div class="grid" style="max-width:960px">
+        <article class="card value-card">
+          <h3>Bucket扩shard</h3>
+          <p class="compact">目前 BOS 支持 <strong>4 shard、16 shard、32 shard</strong> bucket。</p>
+          <pre class="code" style="margin-top:10px;font-size:clamp(11px,1vw,15px);padding:12px 15px">object   = shard_id/logs/2026/09/02/001
+shard_id = hash(full_object_key) mod 4</pre>
+          <p class="compact" style="margin-top:10px"><strong class="green">好处</strong>：做进产品，业务不用改 key 设计，热点可以成倍分散。</p>
+          <p class="compact"><strong class="red">代价</strong>：LIST 变成多路归并，延迟增加 n 倍。</p>
+        </article>
+      </div>
+      <div class="callout" style="margin-top:14px">
+        还有一条路是把打散交给业务自己做 —— 也就是<strong>解法三 · 加随机前缀</strong>，下一页连着真实例子一起看。
+      </div>
+    </section>
+
+    <!-- 17 解法三 + JuiceFS 例子 -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · HOTSPOT · SOLUTION 3</p>
+      <h2>解法三 · 加随机前缀，与一个真实例子</h2>
+      <div class="textfig">
+        <article class="card value-card">
+          <h3 class="green">真实例子 · JuiceFS 接对象存储</h3>
+          <p class="compact">S3 早年的官方建议业务侧可以通过加随机前缀来分散热点，类似 s3://bucket/hash/logs/2026/09/02/xxx。然后hash函数可以反推</br>例如 JuiceFS 侧会把存到对象存储的 object 切成很多部分，路径中间带一个 shard number —— <strong>本质上就是把「加随机前缀」做进了产品里</strong>。</p>
+          <p class="compact" style="margin-top:8px"><strong class="red">代价</strong>：LIST 变 n 路扇出，而且<strong>路径失去业务含义</strong></p>
+        </article>
+        <div class="figpane">
+          <img class="asset crop8" src="assets/image-5.png" alt="JuiceFS 对象命名中的 shard number">
+        </div>
+      </div>
+    </section>
+
+    <!-- 18 删除墓碑问题 -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · TOMBSTONE</p>
+      <h2>删除墓碑与 LIST：删除不是减法，是一次写入</h2>
+      <p class="sub">LSM-tree 把删除也当成一个特殊的 append，等 compaction 的时候才 GC。因此用户批量删除，会导致中间出现大片连续的墓碑。</p>
+      <div class="fig fill">
+        <img class="asset svgfit" src="assets/删除墓碑与LIST.svg" alt="删除墓碑如何拖慢 LIST">
+      </div>
+    </section>
+
+    <!-- 19 墓碑治理解法一：多层次 GC -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · TOMBSTONE · SOLUTION 1</p>
+      <h2>解法一 · 多层次 GC（让单点更聪明）</h2>
+      <p class="sub">既然单机清理垃圾的能力有上限，就别把配额浪费在没有垃圾的分片上 —— <strong>该 GC 的及时 GC，不该 GC 的降频省配额</strong>。</p>
+      <div class="fig fill">
+        <img class="asset svgfit" src="assets/墓碑治理-GC分层.svg" alt="从单层全局 GC 到多层次特征化 GC">
+      </div>
+    </section>
+
+    <!-- 20 墓碑治理解法二：摊开删除压力 -->
+    <section class="slide dense tight">
+      <p class="kicker">03 · TOMBSTONE · SOLUTION 2</p>
+      <h2>解法二 · 摊开压力（让多个点一起干）</h2>
+      <p class="sub">感知到<strong>范围性删除</strong>就主动把分片 split，让多个 replica 并发 compaction —— 一片大荒漠变成几片小荒漠。</p>
+      <div class="fig fill">
+        <img class="asset svgfit" src="assets/墓碑治理-删除压力摊开.svg" alt="把删除压力摊开">
+      </div>
+    </section>
+
+    <!-- 21 章节过渡：下半场 -->
+    <section class="slide">
+      <div class="sec-hero">
+        <div class="sec-num">04</div>
+        <div class="sec-body">
+          <p class="kicker">THE SECOND HALF</p>
+          <h2>对象存储的下半场</h2>
+          <p class="lead">最初为了扩展性删掉的语义，正在被一层一层地补回来。</p>
+          <div class="tag-row">
+            <span class="tag">层级 namespace</span>
+            <span class="tag">表格式</span>
+            <span class="tag">湖仓一体</span>
+            <span class="tag">AI 训练</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 22 why namespace -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · WHY NAMESPACE</p>
+      <h2>为什么需要层级 namespace？</h2>
+      <div class="asset-grid big bigtext" style="--imgw:85.5vh; --rightw:360px; justify-content:center">
+        <div><img class="asset crop4" src="assets/image-8.png" alt="数据湖与湖仓一体的发展"></div>
+        <div>
+          <div class="card" style="margin-bottom:14px">
+            <h3>需求从哪来</h3>
+            <p class="compact">2012 年数据湖概念兴起，想通过云把企业各种类型的数据放一块统一分析。2020 年 AWS 又提出<strong>湖仓一体</strong>，把数仓的表和数据湖的非结构化数据统一管理。</p>
+            <p class="compact">于是<strong class="accent">廉价、可无限扩展的对象存储被重新搬出来充当存储底座</strong>。</p>
+          </div>
+          <div class="card">
+            <h3 class="red">但底座并不好用</h3>
+            <p class="compact">对象存储的 rename 是 <span class="mono">copy + delete</span>，性能极差；LIST 性能在大数据场景下也不够。</p>
+            <p class="compact">所以<strong>之前被抛弃的目录树又被重新提出</strong> —— 为了能更好地做存储底座，就出现了层级 namespace。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 23 两种实现目录树的方式 -->
+    <section class="slide dense figfull">
+      <p class="kicker">04 · NAMESPACE · DESIGN</p>
+      <h2>两种构建目录树的方式</h2>
+      <p class="sub" style="margin-bottom:10px">HDFS 用树的数据结构在内存中维护一棵目录树；对象存储则是<strong>通过 KV 索引构建出目录树</strong>。</p>
+      <div class="fig fill clip">
+        <img class="asset crop7" src="assets/image-7.png" alt="HDFS 内存目录树 vs 对象存储 KV 索引目录树">
+      </div>
+    </section>
+
+    <!-- 24 BOS namespace 架构 -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · NAMESPACE · ARCHITECTURE</p>
+      <h2>BOS 层级 namespace 的架构设计</h2>
+      <div class="asset-grid big bigtext" style="--imgw:83.8vh; --rightw:440px; justify-content:center">
+        <div><img class="asset crop5" src="assets/image-6.png" alt="BOS 层级 namespace 架构：index 分片与 meta cell"></div>
+        <div>
+          <div class="card">
+            <h3>Index 分片</h3>
+            <p class="compact">一个<strong>特殊的分片</strong>，用来加速路径查找。因为目录节点通常<strong class="accent">占比不足 10%</strong>，即便百亿对象，目录也只在十亿量级 —— 单机装得下。</p>
+            <p class="compact">于是长路径解析从 <strong>N 次 RPC 压缩成 1 次</strong>。</p>
+          </div>
+          <div class="card">
+            <h3>Meta Cell</h3>
+            <p class="compact">就是跟正常分片一样的 KV 数据库，承载<strong>可横向扩展的全量元数据</strong>。</p>
+          </div>
+          <div class="callout c">
+            取舍很清楚：<strong>用「够用」的扩展性（单机存下所有目录），换取路径解析的性能</strong>。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 25 三种实现机制对比 -->
+    <section class="slide dense">
+      <p class="kicker">04 · NAMESPACE · COMPARISON</p>
+      <h2>三种实现的机制对比</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>维度</th><th>HDFS NameNode</th><th>对象存储 · 平坦</th><th>对象存储 · 层级</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>元数据形态</td>
+              <td>内存 INode 树，父子关系 = 对象引用</td>
+              <td>有序 KV，主键 <span class="mono">(bucket_id, 全路径)</span></td>
+              <td>有序 KV，主键 <span class="mono">(parent_inode, name)</span></td>
+            </tr>
+            <tr class="hl2">
+              <td>路径解析</td>
+              <td>指针跳转 + children 二分，<strong>深度不是成本</strong>，纳秒级</td>
+              <td><strong>不需要解析</strong>，全路径直接算出 key</td>
+              <td><strong>O(深度)</strong>，逐级串行；Index 索引 1 次 RPC，百 µs 级</td>
+            </tr>
+            <tr>
+              <td>点读</td>
+              <td>1 次 NameNode RPC</td>
+              <td>1 次点查</td>
+              <td>路径解析 1 次 RPC + 1 次点查</td>
+            </tr>
+            <tr>
+              <td>点写</td>
+              <td>1 次 RPC + EditLog fsync，<strong>全局写锁串行</strong></td>
+              <td>数据先落盘 → 元数据 1 RPC</td>
+              <td>数据落盘 → 元数据 1 RPC + 写索引 1 RPC</td>
+            </tr>
+            <tr class="hl">
+              <td>rename</td>
+              <td>改几个指针 + EditLog，<strong>原子 O(1)</strong></td>
+              <td><strong class="red">2×N 次 Copy + Delete，O(n) 且非原子</strong></td>
+              <td>改索引 + 改 inode 表，<strong class="green">原子 O(1)</strong></td>
+            </tr>
+            <tr>
+              <td>LIST</td>
+              <td>遍历 children 数组</td>
+              <td>前缀扫描，<strong>需跳过子目录下的对象</strong>；墓碑额外拖累</td>
+              <td>按父 inode 前缀，<strong class="green">1 次 Scan</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid two" style="margin-top:16px">
+        <article class="card value-card">
+          <h3 class="red">rename 是全表唯一的数量级差异</h3>
+          <p class="compact">也是层级 namespace 存在的全部理由。平坦下 O(n) 且非原子 —— 中断后一半文件在源目录、一半在目标目录，<strong>任务直接失败</strong>。</p>
+        </article>
+        <article class="card value-card">
+          <h3 class="amber">层级的账记在第一行</h3>
+          <p class="compact">把 rename / LIST 从 O(n) 换成 O(1)，代价是路径解析从 O(1) 变成 O(深度)。而且这笔账在<strong>浅层目录上还会变成读热点</strong>，平坦反而没有这个问题。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 26 表格式兴起 -->
+    <section class="slide dense">
+      <p class="kicker">04 · TABLE FORMAT</p>
+      <h2>表格式</h2>
+      <p class="sub">2017 年，Netflix 提出了 Iceberg，Netflix 基于 S3 建数据仓库，当规模达到 EB 级后，旧的 Hive 架构暴露出很多问题。</p>
+      <div class="split-callout">
+        <article class="side old">
+          <h3 class="red">核心问题：Hive 用目录结构定义表</h3>
+          <p class="compact" style="color:var(--muted);margin:0 0 10px">Hive 表通过文件系统的「目录结构」来定义分区：</p>
+          <pre class="code" style="font-size:clamp(11px,1vw,15px);padding:11px 14px">table/year=2026/month=09/…</pre>
+          <p class="compact" style="color:var(--muted);margin:10px 0 0">于是在大数据计算的 <strong>planning 阶段就会发起大量 LIST</strong>。</p>
+        </article>
+        <article class="side warn">
+          <h3 class="amber">层级桶能解决吗？</h3>
+          <p class="compact" style="color:var(--muted);margin:0">层级桶确实能提高单次 LIST 性能，但<strong>层级 LIST 还存在几个问题</strong> —— 见下页拆解。</p>
+          <p class="compact" style="color:var(--muted);margin:10px 0 0">关键在于：<strong class="amber">问题不是「LIST 快不快」，而是「要不要 LIST」</strong>。</p>
+        </article>
+      </div>
+      <div class="callout" style="margin-top:18px">
+        Hive 把「表」定义成「一个目录下的文件清单」。这个定义在 HDFS 上没问题 —— rename 原子、LIST 便宜。<strong>搬到对象存储上，两个前提同时消失了。</strong>
+      </div>
+    </section>
+
+    <!-- 27 三层 LIST 问题 -->
+    <section class="slide dense">
+      <p class="kicker">04 · TABLE FORMAT</p>
+      <h2>Hive 的 LIST 问题其实有三层</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>问题</th><th>对象存储 · 层级 namespace</th><th>Iceberg</th></tr></thead>
+          <tbody>
+            <tr><td>单次 LIST 慢、有计算放大</td><td class="green">解决 —— 按父 inode 一次 Scan</td><td class="green">不需要 LIST</td></tr>
+            <tr class="hl"><td>LIST 次数随分区数线性增长</td><td class="red">没解决，递归场景反而更糟</td><td class="green">解决 —— 一次读 manifest</td></tr>
+            <tr class="hl"><td>LIST 返回的信息本身不够用</td><td class="red">原理上无法解决</td><td class="green">解决 —— 读 manifest</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:18px">以第二点为例。有些场景会用 <span class="mono">List prefix</span> 按字典序获取目录下的所有文件：</p>
+      <pre class="code">平坦：  LIST prefix=table/   →  key 字典序连续          →  一次连续顺序扫
+层级：  LIST prefix=table/   →  每个子目录都要查一次 KV  →  递归逐个访问、树遍历</pre>
+      <div class="callout r" style="margin-top:16px">
+        第三层是决定性的：引擎 planning 需要的是<strong>分区值、列级 min/max 统计、一个一致快照</strong> —— 这三样文件系统 API 根本不提供。
+      </div>
+    </section>
+
+    <!-- 28 Iceberg manifest -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · TABLE FORMAT</p>
+      <h2>Iceberg 用 manifest 重新抽象元数据</h2>
+      <p class="sub">不再问文件系统「这张表有哪些文件」，而是自己记一份显式、带版本的账。</p>
+      <div class="asset-grid big bigtext" style="--imgw:84vh; --rightw:420px; justify-content:center">
+        <div class="figframe"><img class="asset crop10" src="assets/image-10.png" alt="Iceberg manifest 元数据结构"></div>
+        <div>
+          <div class="stack">
+            <div class="layer" style="grid-template-columns:1fr">
+              <span class="layer-value"><strong class="accent">不再 LIST</strong><br><span class="muted" style="font-size:.86em">manifest 直接给出文件清单，连列级统计都在里面</span></span>
+            </div>
+            <div class="layer" style="grid-template-columns:1fr">
+              <span class="layer-value"><strong class="accent">不再 rename</strong><br><span class="muted" style="font-size:.86em">数据文件写到最终位置就不动，提交 = 换一个指针</span></span>
+            </div>
+            <div class="layer" style="grid-template-columns:1fr">
+              <span class="layer-value"><strong class="accent">快照隔离</strong><br><span class="muted" style="font-size:.86em">读者始终看到一个完整快照，写入中间态不可见</span></span>
+            </div>
+          </div>
+          <div class="callout g" style="margin-top:14px;font-size:clamp(15px,1.32vw,21px)">
+            顺带把唯一的 hot key 搬走了：数据文件全部不可变放对象存储，<strong>唯一高频变动的当前快照指针放在 catalog 里</strong>，由数据库承担原子性。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 29 BOS 生命周期升级例子 -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · IN PRODUCTION</p>
+      <h2>一个真实收益：BOS 生命周期功能的架构升级</h2>
+      <p class="sub">BOS 自己的生命周期功能，升级为<strong>平坦 + Iceberg</strong> 架构后：</p>
+      <div class="asset-grid big bigtext" style="--imgw:79.9vh; --rightw:380px; justify-content:center">
+        <div><img class="asset crop6" src="assets/image-12.png" alt="BOS 生命周期架构升级前后对比"></div>
+        <div>
+          <div class="stat g"><div class="stat-value">-1h</div><div class="stat-label">整体生命周期耗时缩短</div></div>
+          <div class="stat a"><div class="stat-value">−20%</div><div class="stat-label">计算成本缩减</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 30 对象存储与 AI 训练：JuiceFS -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · AI TRAINING</p>
+      <h2>对象存储与 AI 训练：缓存加速方案的兴起</h2>
+      <p class="sub">AI 兴起后，训练数据量和规模越来越大，而且会产生<strong>大量小文件</strong>。既想用云上对象存储的廉价和低运维成本，又想要更快的读写和小文件性能 —— 于是催生出很多缓存加速方案。</p>
+      <div class="asset-grid big bigtext" style="--imgw:93.7vh; --rightw:420px; justify-content:center">
+        <div><img class="asset crop9" src="assets/image-15.png" alt="JuiceFS 接对象存储的架构"></div>
+        <div>
+          <div class="card">
+            <h3 class="red">矛盾在哪</h3>
+            <p class="compact">对象存储便宜、免运维、近乎无限扩展，但<strong>小文件的元数据和小 I/O 都不占优</strong>；而训练要的恰恰是海量小文件的高频读。</p>
+          </div>
+          <div class="card">
+            <h3 class="accent">JuiceFS 这条路</h3>
+            <p class="compact">外置元数据引擎 + 数据切块后写对象存储，于是拿到<strong>完整 POSIX 语义</strong>和追加写能力。</p>
+            <p class="compact">百度云上几个 AI 训练客户 —— <strong>地平线、米哈游</strong> —— 都是用这套方案接的对象存储。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 31 云厂商侧：RapidFS 与 BOS 优化 -->
+    <section class="slide dense tight">
+      <p class="kicker">04 · AI TRAINING</p>
+      <h2>云厂商侧：自研缓存加速与 BOS 自身的优化</h2>
+      <p class="sub">类似地，百度也在自研缓存加速层 <strong>RapidFS</strong>；而对象存储本身，也在为 AI 场景做针对性优化。</p>
+      <div class="asset-grid big bigtext" style="--imgw:90.8vh; --rightw:450px; justify-content:center">
+        <div><img class="asset fitgrid" src="assets/HCFS SDK.png" alt="RapidFS 与 HCFS SDK 的接入方式"></div>
+        <div>
+          <div class="card">
+            <h3 class="accent">RapidFS · 近计算缓存</h3>
+            <p class="compact">把计算节点空闲的<strong>内存与 SSD</strong> 组织成透明缓存，工作在业务 VPC 的 overlay 网络里 —— 不额外增加成本，时延可降一个数量级。</p>
+            <p class="compact">向上提供 <strong>HCFS SDK</strong> 与 POSIX 挂载两种接入方式，业务几乎零改造。</p>
+          </div>
+          <div class="card">
+            <h3 class="green">BOS 自身的 AI 场景优化</h3>
+            <p class="compact"><strong>小文件内置 meta</strong> —— 元数据与数据一并返回，省掉一次往返。</p>
+            <p class="compact"><strong>并行鉴权</strong> —— 鉴权不再串在数据路径前面，缩短首字节延迟。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 32 收尾 -->
+    <section class="slide">
+      <p class="kicker">Q &amp; A</p>
+      <h1>总结</h1></h1>
+      <p class="lead">这一系列技术演进 —— 层级 namespace、表格式、外挂文件系统、近计算缓存，都在做同一件事：<strong>把存储底座为了廉价和扩展性删掉的东西，在某一层重新实现一遍</strong>。</p>
+      <div class="meta"><span>Tech Talk · jackeyhan(hanjie)</span><span class="accent">谢谢</span></div>
+    </section>
+
+  </main>
+
+  <div class="footer-mark">OBJECT STORAGE · BOS · TAFDB · DATA LAKE</div>
+  <div class="controls" aria-label="幻灯片控制">
+    <button id="prev" aria-label="上一页" title="上一页">←</button>
+    <span id="pageNumber" class="page-number">01 / 32</span>
+    <button id="next" aria-label="下一页" title="下一页">→</button>
+  </div>
+  <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const prevButton = document.getElementById('prev');
+    const nextButton = document.getElementById('next');
+    const pageNumber = document.getElementById('pageNumber');
+    const progressBar = document.getElementById('progressBar');
+    let current = 0;
+    const pad = n => String(n).padStart(2, '0');
+    function showSlide(index) {
+      current = Math.max(0, Math.min(index, slides.length - 1));
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('active', active);
+        slide.setAttribute('aria-hidden', String(!active));
+      });
+      pageNumber.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      prevButton.disabled = current === 0;
+      nextButton.disabled = current === slides.length - 1;
+      history.replaceState(null, '', `#${current + 1}`);
+    }
+    prevButton.addEventListener('click', () => showSlide(current - 1));
+    nextButton.addEventListener('click', () => showSlide(current + 1));
+    document.addEventListener('keydown', event => {
+      if (['ArrowRight', 'PageDown', 'Enter', ' '].includes(event.key)) { event.preventDefault(); showSlide(current + 1); }
+      if (['ArrowLeft', 'PageUp', 'Backspace'].includes(event.key)) { event.preventDefault(); showSlide(current - 1); }
+      if (event.key === 'Home') showSlide(0);
+      if (event.key === 'End') showSlide(slides.length - 1);
+    });
+    const initial = Number.parseInt(location.hash.slice(1), 10);
+    showSlide(Number.isFinite(initial) ? initial - 1 : 0);
+  </script>
+</body>
+</html>

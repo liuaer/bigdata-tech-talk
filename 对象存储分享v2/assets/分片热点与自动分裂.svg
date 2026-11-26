@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 12 1144 894" width="1144" height="894" role="img" aria-label="分片热点与 TafDB 自动分裂流程">
+  <defs>
+    <marker id="hs-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#65d7dc"/>
+    </marker>
+    <marker id="hs-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ff8d9a"/>
+    </marker>
+  </defs>
+
+  <style>
+    .t    { font-family:"Noto Sans SC","PingFang SC",sans-serif; }
+    .sec  { font:600 19px "Noto Sans SC","PingFang SC",sans-serif; fill:#f3f7fd; }
+    .kick { font:700 15px "JetBrains Mono",monospace; letter-spacing:.1em; }
+    .pt   { font:700 16px "Noto Sans SC","PingFang SC",sans-serif; fill:#f3f7fd; }
+    .bd   { font:13px "Noto Sans SC","PingFang SC",sans-serif; fill:#c3d4e8; }
+    .mn   { font:12px "JetBrains Mono",monospace; fill:#a9bad0; }
+    .tl   { font:700 13px "JetBrains Mono",monospace; fill:#dbe9fb; }
+    .bdg  { font:700 12px "JetBrains Mono",monospace; fill:#08111f; }
+    .ax   { font:12px "JetBrains Mono",monospace; fill:#7d8ea6; }
+  </style>
+
+  <!-- ══════════ 1. 热点形成 ══════════ -->
+  <text class="kick" x="40" y="40" fill="#ff8d9a">HOTSPOT</text>
+  <text class="sec t" x="132" y="40">range 分片下，顺序写的 key 永远落在最右端那个 tablet</text>
+
+  <text class="mn" x="40" y="72">key = (bucket_id, "2026/09/01/23/event-000001.log")   编码后保序 → 字典序邻居必然同分片</text>
+
+  <!-- key space bar (before) -->
+  <g>
+    <rect x="60"  y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="214" y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="368" y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="522" y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="676" y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="830" y="88" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="984" y="88" width="156" height="52" fill="rgba(255,141,154,.18)" stroke="#ff8d9a" stroke-width="2.5"/>
+    <text class="tl" x="137"  y="119" text-anchor="middle">T1</text>
+    <text class="tl" x="291"  y="119" text-anchor="middle">T2</text>
+    <text class="tl" x="445"  y="119" text-anchor="middle">T3</text>
+    <text class="tl" x="599"  y="119" text-anchor="middle">T4</text>
+    <text class="tl" x="753"  y="119" text-anchor="middle">T5</text>
+    <text class="tl" x="907"  y="119" text-anchor="middle">T6</text>
+    <text class="tl" x="1062" y="114" text-anchor="middle" fill="#ff8d9a">T7</text>
+    <text class="mn" x="1062" y="132" text-anchor="middle" fill="#ff8d9a">5000 PUT/s</text>
+  </g>
+  <text class="ax" x="60"  y="160">← 冷（历史数据）</text>
+  <text class="ax" x="1140" y="160" text-anchor="end">key 字典序 →</text>
+  <path d="M1062 186 V148" stroke="#ff8d9a" stroke-width="2.5" marker-end="url(#hs-red)"/>
+  <text class="bd t" x="1046" y="204" text-anchor="end" fill="#ff8d9a">全部写入压在一个 leader replica 上</text>
+
+  <line x1="40" y1="222" x2="1160" y2="222" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ 2. 四个阶段 ══════════ -->
+
+  <!-- badges -->
+  <rect x="40"  y="240" width="150" height="26" rx="13" fill="#ffd080"/>
+  <text class="bdg" x="115"  y="258" text-anchor="middle">30 ~ 60 秒</text>
+  <rect x="324" y="240" width="150" height="26" rx="13" fill="#82b9ff"/>
+  <text class="bdg" x="399"  y="258" text-anchor="middle">master ↔ BE</text>
+  <rect x="608" y="240" width="150" height="26" rx="13" fill="#8de0b5"/>
+  <text class="bdg" x="683"  y="258" text-anchor="middle">几 毫 秒</text>
+  <rect x="892" y="240" width="150" height="26" rx="13" fill="#65d7dc"/>
+  <text class="bdg" x="967"  y="258" text-anchor="middle">分 钟 级</text>
+
+  <!-- ── P1 采集与判定 ── -->
+  <rect x="40" y="278" width="266" height="326" rx="12" fill="#132842" stroke="#ffd080" stroke-width="1.5"/>
+  <text class="pt t" x="60" y="308">① 采集与判定</text>
+  <text class="bd t" x="60" y="338">BE 按三维度计数</text>
+  <text class="mn"   x="60" y="358">be / store / replica</text>
+  <text class="bd t" x="60" y="378">开销 20µs ≈ 单请求 1%</text>
+  <line x1="60" y1="394" x2="286" y2="394" stroke="rgba(150,195,239,.18)"/>
+  <text class="bd t" x="60" y="416" fill="#ffd080">两道门要同时过：</text>
+  <text class="mn"   x="60" y="437">replica qps &gt; 上限 × 70%</text>
+  <text class="mn"   x="60" y="457">store put_qps &gt; 3000</text>
+  <text class="mn"   x="60" y="477">tablet size &gt; 100MB</text>
+  <line x1="60" y1="493" x2="286" y2="493" stroke="rgba(150,195,239,.18)"/>
+  <text class="bd t" x="60" y="515">1s 上报 · 5s 调度</text>
+  <text class="bd t" x="60" y="537">12 轮里命中 6 次才动手</text>
+  <text class="bd t" x="60" y="570" fill="#ffd080">这 30~60 秒里业务</text>
+  <text class="bd t" x="60" y="590" fill="#ffd080">只能靠自己退避重试</text>
+
+  <text class="t" x="315" y="447" text-anchor="middle" fill="#65d7dc" style="font:26px sans-serif">›</text>
+
+  <!-- ── P2 取 split key ── -->
+  <rect x="324" y="278" width="266" height="326" rx="12" fill="#132842" stroke="#82b9ff" stroke-width="1.5"/>
+  <text class="pt t" x="344" y="308">② 取 split key</text>
+  <text class="bd t" x="344" y="338">RocksDB 快照 + 迭代器</text>
+  <text class="bd t" x="344" y="360">从 range 起点向后累计</text>
+  <text class="mn"   x="344" y="380">key + mvcc_ts + data</text>
+  <text class="bd t" x="344" y="402">首个 ≥ threshold 的 key</text>
+  <text class="mn"   x="344" y="422">threshold ≈ 512MB</text>
+  <line x1="344" y1="438" x2="570" y2="438" stroke="rgba(150,195,239,.18)"/>
+  <text class="bd t" x="344" y="460">不带 ts —— 同 key 的多</text>
+  <text class="bd t" x="344" y="480">版本不会被切到两边</text>
+  <text class="mn"   x="344" y="502">grouping_field</text>
+  <text class="bd t" x="344" y="522">可声明某段前缀不许切</text>
+  <line x1="344" y1="538" x2="570" y2="538" stroke="rgba(150,195,239,.18)"/>
+  <text class="bd t" x="344" y="560" fill="#82b9ff">扫描走快照，几百 MB</text>
+  <text class="bd t" x="344" y="580" fill="#82b9ff">不阻塞在线请求</text>
+
+  <text class="t" x="599" y="447" text-anchor="middle" fill="#65d7dc" style="font:26px sans-serif">›</text>
+
+  <!-- ── P3 原地分裂 ── -->
+  <rect x="608" y="278" width="266" height="326" rx="12" fill="#19352f" stroke="#8de0b5" stroke-width="2"/>
+  <text class="pt t" x="628" y="308">③ 原地分裂</text>
+  <text class="mn"   x="628" y="334">NORMAL → SPLITTING</text>
+  <text class="bd t" x="628" y="358" fill="#8de0b5">连写三条 raft log：</text>
+  <text class="mn"   x="628" y="379">① SPLIT_TYPE</text>
+  <text class="bd t" x="644" y="398">改 range · 建 T8 group</text>
+  <text class="mn"   x="628" y="419">② PUSH_SPLIT_RHS</text>
+  <text class="bd t" x="644" y="438">推举 T8 立即选主</text>
+  <text class="mn"   x="628" y="459">③ RENEW_LEASE</text>
+  <text class="bd t" x="644" y="478">推动 apply 落地</text>
+  <line x1="628" y1="494" x2="854" y2="494" stroke="rgba(141,224,181,.22)"/>
+  <text class="bd t" x="628" y="516">左右同属一个 RocksDB</text>
+  <text class="bd t" x="628" y="536">不拷数据、不切 raft log</text>
+  <text class="bd t" x="628" y="566" fill="#8de0b5">读放行 · 写禁止</text>
+  <text class="bd t" x="628" y="588" fill="#8de0b5">选主长尾 2s → 1ms</text>
+
+  <text class="t" x="883" y="447" text-anchor="middle" fill="#65d7dc" style="font:26px sans-serif">›</text>
+
+  <!-- ── P4 balance ── -->
+  <rect x="892" y="278" width="266" height="326" rx="12" fill="#123447" stroke="#65d7dc" stroke-width="1.5"/>
+  <text class="pt t" x="912" y="308">④ balance 搬迁</text>
+  <text class="mn"   x="912" y="334">① SUPPLEMENTARY</text>
+  <text class="bd t" x="928" y="353">目标 store 加副本 +1</text>
+  <text class="mn"   x="912" y="374">② REDUCTIVE</text>
+  <text class="bd t" x="928" y="393">删源副本 −1</text>
+  <text class="mn"   x="912" y="414">③ SUCCESSFUL</text>
+  <text class="bd t" x="912" y="436" fill="#65d7dc">先加后减，搬迁中副本</text>
+  <text class="bd t" x="912" y="456" fill="#65d7dc">数不低于安全线</text>
+  <line x1="912" y1="472" x2="1138" y2="472" stroke="rgba(101,215,220,.22)"/>
+  <text class="bd t" x="912" y="494">目标 store 要求：</text>
+  <text class="mn"   x="912" y="515">cpu_idle ≥ 50%</text>
+  <text class="bd t" x="912" y="536">不在 put_qps top 集合</text>
+  <text class="bd t" x="912" y="556">满足跨机架 / 跨 AZ</text>
+  <line x1="912" y1="572" x2="1138" y2="572" stroke="rgba(101,215,220,.22)"/>
+  <text class="bd t" x="912" y="592">split 与 balance 每小时各限 3 次</text>
+
+  <line x1="40" y1="632" x2="1160" y2="632" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ 3. 反转 ══════════ -->
+  <text class="kick" x="40" y="668" fill="#ffd080">RESULT</text>
+  <text class="sec t" x="122" y="668">分裂之后：冷数据被切出去了，<tspan fill="#ff8d9a" font-weight="700">热点原封不动地转移到新的最右端</tspan></text>
+
+  <g>
+    <rect x="60"  y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="214" y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="368" y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="522" y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="676" y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="830" y="692" width="154" height="52" fill="#101f34" stroke="#3c5876"/>
+    <rect x="984" y="692" width="78"  height="52" fill="rgba(141,224,181,.14)" stroke="#8de0b5" stroke-width="2"/>
+    <rect x="1062" y="692" width="78" height="52" fill="rgba(255,141,154,.18)" stroke="#ff8d9a" stroke-width="2.5"/>
+    <text class="tl" x="137"  y="723" text-anchor="middle">T1</text>
+    <text class="tl" x="291"  y="723" text-anchor="middle">T2</text>
+    <text class="tl" x="445"  y="723" text-anchor="middle">T3</text>
+    <text class="tl" x="599"  y="723" text-anchor="middle">T4</text>
+    <text class="tl" x="753"  y="723" text-anchor="middle">T5</text>
+    <text class="tl" x="907"  y="723" text-anchor="middle">T6</text>
+    <text class="tl" x="1023" y="717" text-anchor="middle" fill="#8de0b5">T7′</text>
+    <text class="mn" x="1023" y="735" text-anchor="middle" fill="#8de0b5">≈0 qps</text>
+    <text class="tl" x="1101" y="717" text-anchor="middle" fill="#ff8d9a">T8</text>
+    <text class="mn" x="1101" y="735" text-anchor="middle" fill="#ff8d9a">5000/s</text>
+  </g>
+  <path d="M1101 790 V752" stroke="#ff8d9a" stroke-width="2.5" marker-end="url(#hs-red)"/>
+
+  <rect x="40" y="806" width="1120" height="88" rx="10" fill="rgba(255,141,154,.08)" stroke="#ff8d9a"/>
+  <text class="bd t" x="62" y="832" style="font:13px 'Noto Sans SC',sans-serif">新写入的 key 永远大于已有的一切 → 必然落进最右端。split 只是<tspan fill="#ffd080" font-weight="700">把冷数据从热 range 里切出去</tspan>，balance 再把它换台机器承受。</text>
+  <text class="bd t" x="62" y="856" style="font:13px 'Noto Sans SC',sans-serif">于是形成<tspan fill="#ff8d9a" font-weight="700">「分裂跑步机」</tspan>：T8 涨大后再分裂出 T9，热点又搬到 T9 —— 受 10 分钟一次、每小时 3 次限制。</text>
+  <text class="bd t" x="62" y="880" style="font:13px 'Noto Sans SC',sans-serif">对顺序 key 的写热点，<tspan fill="#ff8d9a" font-weight="700">split + balance 是损害控制，不是治愈</tspan> —— 根治在业务侧 key 设计（哈希前缀）与服务端请求 batch。</text>
+</svg>

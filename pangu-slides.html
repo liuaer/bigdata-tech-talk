@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超越容量：盘古以性能为导向的演进 · Pangu @ Alibaba</title>
+<style>
+  :root{
+    --claude:#D97757;        /* Claude 珊瑚橘 */
+    --claude-deep:#C15F3C;
+    --claude-soft:#E8A48A;
+    --cream:#FAF9F5;         /* 奶白背景 */
+    --cream-2:#F2EFE6;
+    --ink:#262624;           /* 深墨 */
+    --ink-2:#3D3D3A;
+    --muted:#6B6862;
+    --line:#E4E0D5;
+    --code-bg:#2B2A28;
+    --code-fg:#EDE8DE;
+    --good:#5A8A6B;
+    --blue:#5B7FA6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink-2);
+    overflow:hidden;
+  }
+  .deck{position:relative;width:100vw;height:100vh}
+  .slide{
+    position:absolute;inset:0;
+    display:none;
+    flex-direction:column;
+    padding:5.5vh 6vw 7vh;
+    background:var(--cream);
+    animation:fade .45s ease;
+  }
+  .slide.active{display:flex;animation:enter .2s ease-out}
+  @keyframes enter{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+
+  /* 顶部装饰条 */
+  .slide::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;
+    background:linear-gradient(90deg,var(--claude),var(--claude-soft))}
+
+  .kicker{display:inline-flex;align-items:center;gap:8px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:1.05vw;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--claude-deep);font-weight:600;margin-bottom:1.6vh}
+  .kicker::before{content:"";width:26px;height:2px;background:var(--claude)}
+
+  h1{font-size:3.1vw;line-height:1.18;color:var(--ink);font-weight:800;letter-spacing:-.01em}
+  h2{font-size:2.5vw;line-height:1.2;color:var(--ink);font-weight:800;margin-bottom:2.4vh;letter-spacing:-.01em}
+  h2 .em{color:var(--claude)}
+  p{font-size:1.35vw;line-height:1.7;color:var(--ink-2)}
+  .lead{font-size:1.5vw;color:var(--muted);line-height:1.65}
+
+  ul{list-style:none;display:flex;flex-direction:column;gap:1.5vh;margin-top:.5vh}
+  li{font-size:1.32vw;line-height:1.55;color:var(--ink-2);padding-left:1.7vw;position:relative}
+  li::before{content:"";position:absolute;left:0;top:.62em;width:.6vw;height:.6vw;border-radius:2px;
+    background:var(--claude);transform:rotate(45deg)}
+  li b{color:var(--ink);font-weight:700}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:var(--cream-2);color:var(--claude-deep);
+    padding:.08em .4em;border-radius:5px;font-size:.92em}
+
+  /* 卡片网格 */
+  .grid{display:grid;gap:1.6vw;margin-top:1vh}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:2.2vh 1.5vw;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+  .card h3{font-size:1.35vw;color:var(--ink);margin-bottom:1vh;display:flex;align-items:center;gap:.6vw}
+  .card p{font-size:1.08vw;color:var(--muted);line-height:1.6}
+  .tag{display:inline-block;font-family:ui-monospace,monospace;font-size:.95vw;
+    color:#fff;background:var(--claude);border-radius:6px;padding:.1em .55em;font-weight:600}
+  .tag.dark{background:var(--ink)}
+  .tag.blue{background:var(--blue)}
+  .tag.good{background:var(--good)}
+
+  /* 数据块 */
+  .stats{display:flex;gap:2.6vw;flex-wrap:wrap;margin-top:1.4vh}
+  .stat{display:flex;flex-direction:column;gap:.3vh}
+  .stat .num{font-size:3vw;font-weight:800;color:var(--claude);line-height:1;letter-spacing:-.02em;
+    font-family:ui-monospace,monospace}
+  .stat .lbl{font-size:1vw;color:var(--muted)}
+
+  /* 流程/时间线 */
+  .flow{display:flex;align-items:stretch;gap:0;margin-top:2vh;flex-wrap:wrap}
+  .step{flex:1;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:1.8vh 1.1vw;position:relative;margin-right:2.2vw}
+  .step:last-child{margin-right:0}
+  .step::after{content:"→";position:absolute;right:-1.7vw;top:50%;transform:translateY(-50%);
+    color:var(--claude);font-size:1.5vw;font-weight:700}
+  .step:last-child::after{display:none}
+  .step .n{font-family:ui-monospace,monospace;color:var(--claude-deep);font-size:.95vw;font-weight:700}
+  .step .t{font-size:1.12vw;color:var(--ink);font-weight:700;margin:.5vh 0}
+  .step .d{font-size:.92vw;color:var(--muted);line-height:1.5}
+
+  .code-block{background:var(--code-bg);border-radius:12px;padding:2vh 1.5vw;margin-top:1.6vh;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--code-fg);
+    font-size:1.08vw;line-height:1.9;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .code-block .c{color:#8C877C}
+  .code-block .o{color:var(--claude)}
+  .code-block .g{color:#8FBF9F}
+
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:2.4vw;flex:1;align-content:start}
+  .footnote{font-size:.95vw;color:var(--muted);margin-top:auto;padding-top:2vh}
+
+  /* 封面 */
+  .cover{justify-content:center;background:var(--ink);color:var(--cream)}
+  .cover::before{height:0}
+  .cover .brandbar{position:absolute;top:0;left:0;right:0;height:8px;
+    background:linear-gradient(90deg,var(--claude),var(--claude-soft),var(--claude))}
+  .cover .kicker{color:var(--claude-soft)}
+  .cover h1{color:#fff;font-size:3.8vw;max-width:62vw}
+  .cover .sub{font-size:1.6vw;color:#B8B3A8;margin-top:3vh;line-height:1.6;max-width:52vw}
+  .cover .meta{position:absolute;bottom:7vh;left:6vw;font-family:ui-monospace,monospace;
+    font-size:1vw;color:#7D7A72;line-height:1.8}
+  .cover .logo{position:absolute;bottom:7vh;right:6vw;display:flex;align-items:center;gap:.8vw;
+    font-family:ui-monospace,monospace;color:var(--claude-soft);font-size:1.1vw}
+  .cover .logo .dot{width:14px;height:14px;border-radius:4px;background:var(--claude);transform:rotate(45deg)}
+
+  /* 结束页 */
+  .end{background:var(--ink);color:var(--cream);justify-content:center;align-items:flex-start}
+  .end::before{background:linear-gradient(90deg,var(--claude),var(--claude-soft))}
+  .end h2{color:#fff}
+  .end p{color:#B8B3A8}
+  .end li{color:#CFCAC0}
+  .end li b{color:#fff}
+
+  /* 导航 —— 右下角控制面板 + 底部进度条 + 左下角页脚标记 */
+  .footer-mark{position:fixed;bottom:24px;left:34px;z-index:4;color:rgba(109,104,98,.7);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;letter-spacing:.08em}
+  .controls{position:fixed;right:28px;bottom:20px;z-index:50;display:flex;align-items:center;gap:10px;
+    padding:8px;border:1px solid var(--line);border-radius:14px;background:rgba(250,249,245,.86);
+    backdrop-filter:blur(12px);box-shadow:0 6px 24px rgba(0,0,0,.1)}
+  .controls button{width:43px;height:43px;border:1px solid var(--line);border-radius:10px;
+    background:rgba(217,119,87,.08);color:var(--ink);cursor:pointer;font-size:22px;transition:.15s;font:inherit}
+  .controls button:hover:not(:disabled){border-color:var(--claude);background:rgba(217,119,87,.16);color:var(--claude-deep)}
+  .controls button:disabled{cursor:default;opacity:.32}
+  .page-number{min-width:66px;color:var(--muted);text-align:center;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
+  .progress{position:fixed;right:0;bottom:0;left:0;z-index:60;height:3px;background:rgba(38,38,36,.08)}
+  .progress-bar{width:0;height:100%;background:linear-gradient(90deg,var(--claude),var(--claude-soft));transition:width .2s ease}
+  .slide .idx{position:absolute;bottom:4vh;right:6vw;font-family:ui-monospace,monospace;
+    font-size:1vw;color:var(--line)}
+  /* 深色页（封面/结束页）上的页脚标记调亮 */
+  .cover ~ .footer-mark{color:rgba(208,225,245,.5)}
+  @media print{
+    html,body{height:auto;overflow:visible;background:var(--ink)}
+    .slide{position:relative;display:flex !important;width:100vw;height:100vh;break-after:page}
+    .controls,.progress,.footer-mark{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <!-- 1 封面 -->
+  <section class="slide cover active">
+    <div class="brandbar"></div>
+    <div class="kicker">FAST '23 · USENIX · 论文导读</div>
+    <h1>超越容量<br>盘古以性能为导向的演进</h1>
+    <div class="sub">More Than Capacity: Performance-oriented Evolution of Pangu in Alibaba —— 一个 EB 级统一存储系统，如何把 I/O 延迟做到 100 微秒</div>
+    <div class="meta">阿里巴巴集团 &amp; 厦门大学<br>李强 等 · 吴杰生 / 舒继武</div>
+    <div class="logo"><span class="dot"></span>Pangu 存储系统</div>
+  </section>
+
+  <!-- 2 目录 -->
+  <section class="slide">
+    <div class="kicker">本次导读</div>
+    <h2>一条主线，<span class="em">三个阶段</span></h2>
+    <p class="lead">盘古自 2009 年起成为阿里巴巴与阿里云的统一存储底座，EB 级容量、数万亿文件。本次围绕它从"以容量为先"到"以性能为先"的演进展开。</p>
+    <div class="grid g3" style="margin-top:3vh">
+      <div class="card"><h3><span class="tag dark">01</span> 背景与架构</h3><p>Pangu 1.0 → 2.0 的转折；核心 / 服务 / 监控三层架构与元数据设计。</p></div>
+      <div class="card"><h3><span class="tag">02</span> 阶段一</h3><p>拥抱 SSD + RDMA：仅追加文件系统、用户态 USSOS、SLA 保障机制。</p></div>
+      <div class="card"><h3><span class="tag blue">03</span> 阶段二</h3><p>100 Gbps 下突破网络 / 内存 / CPU 三大瓶颈，性能导向转型。</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:1.6vw">
+      <div class="card"><h3><span class="tag good">04</span> 运营经验</h3><p>运行周期、细粒度监控与 AI 诊断、五个真实生产案例。</p></div>
+      <div class="card"><h3><span class="tag dark">05</span> 启示与结论</h3><p>用户态、性能/成本权衡、PMem 教训、硬件卸载。</p></div>
+    </div>
+    <div class="idx">01</div>
+  </section>
+
+  <!-- 3 从 1.0 到 2.0 -->
+  <section class="slide">
+    <div class="kicker">背景 · 转折点</div>
+    <h2>硬件变了，<span class="em">设计就得重做</span></h2>
+    <div class="two-col">
+      <div>
+        <div class="card" style="border-left:4px solid var(--muted)">
+          <h3>Pangu 1.0（2009–2015）</h3>
+          <p>基于商用服务器，<b>内核态</b>分布式文件系统：Linux Ext4 + 内核 TCP。性能逼近 HDD 与 Gbps 网络极限，但用户要的主要是<b>海量容量</b>，而非性能。</p>
+        </div>
+        <ul style="margin-top:2vh">
+          <li>CPU/HDD 延迟在<b>毫秒级</b>，网络在 Gbps 级</li>
+          <li>多种文件类型，含随机访问文件</li>
+        </ul>
+      </div>
+      <div>
+        <div class="card" style="border-left:4px solid var(--claude)">
+          <h3>Pangu 2.0（2015 起）</h3>
+          <p>目标：利用 <b>SSD + RDMA</b> 把 I/O 延迟做到 <b>100µs 级</b>。三个观察催生重构：</p>
+        </div>
+        <ul style="margin-top:2vh">
+          <li>随机访问文件在 <b>SSD 上性能差</b>（SSD 爱顺序写）</li>
+          <li>内核态软件栈跟不上高 IOPS：<b>数据拷贝 + 频繁中断</b></li>
+          <li>资源分散（存算分离）架构下低延迟更难</li>
+        </ul>
+      </div>
+    </div>
+    <div class="idx">02</div>
+  </section>
+
+  <!-- 4 架构 -->
+  <section class="slide">
+    <div class="kicker">架构 · §2.1</div>
+    <h2>三大组件 + <span class="em">统一只追加持久层</span></h2>
+    <div class="grid g3">
+      <div class="card"><h3>Pangu 核心</h3><p><b>客户端 · 主节点 · 分片服务器</b>。重型客户端负责副本/EC/SLA；Master 用 <code>Raft</code> 保证元数据一致。</p></div>
+      <div class="card"><h3>Pangu 服务层</h3><p>EBS / OSS / NAS 等传统服务，以及云原生文件系统 <code>Fisc</code>。</p></div>
+      <div class="card"><h3>Pangu 监控</h3><p><code>Perseus</code> 慢故障检测 + AI 辅助根因分析，覆盖核心与服务层。</p></div>
+    </div>
+    <h3 style="font-size:1.4vw;color:var(--ink);margin:3vh 0 1vh">元数据：拆分 + 两级分区</h3>
+    <div class="flow">
+      <div class="step"><div class="n">SPLIT</div><div class="t">命名空间服务</div><div class="d">目录树、文件名、命名空间</div></div>
+      <div class="step"><div class="n">SPLIT</div><div class="t">流元数据服务</div><div class="d">文件→数据块映射（stream 抽象）</div></div>
+      <div class="step"><div class="n">PART-1</div><div class="t">目录树分区</div><div class="d">保证元数据局部性</div></div>
+      <div class="step"><div class="n">PART-2</div><div class="t">哈希分区</div><div class="d">保证负载均衡（InfiniFS）</div></div>
+    </div>
+    <p class="footnote">数据块服务器配定制用户态文件系统 USSFS；三副本 → 纠删码（EC）逐步替换以降低流量放大。</p>
+    <div class="idx">03</div>
+  </section>
+
+  <!-- 5 设计目标 -->
+  <section class="slide">
+    <div class="kicker">设计目标 · §2.2</div>
+    <h2>Pangu 2.0 要同时做到 <span class="em">三件事</span></h2>
+    <div class="grid g3" style="margin-top:2vh">
+      <div class="card"><h3>低延迟</h3><p>存算分离下平均 <b>100µs</b> I/O；抖动/故障时仍保 <b>毫秒级 P999</b> SLA。</p></div>
+      <div class="card"><h3>高吞吐</h3><p>让存储服务器的<b>有效吞吐逼近硬件上限</b>。</p></div>
+      <div class="card"><h3>统一支撑</h3><p>一套底座服务<b>所有</b>业务：搜索、分析、EBS、OSS、数据库。</p></div>
+    </div>
+    <div class="stats" style="margin-top:5vh">
+      <div class="stat"><span class="num">100µs</span><span class="lbl">目标 I/O 延迟</span></div>
+      <div class="stat"><span class="num">1M</span><span class="lbl">IOPS（弹性块存储）</span></div>
+      <div class="stat"><span class="num">EB级</span><span class="lbl">存储容量</span></div>
+      <div class="stat"><span class="num">数万亿</span><span class="lbl">管理文件数</span></div>
+    </div>
+    <div class="idx">04</div>
+  </section>
+
+  <!-- 6 阶段一 分节 -->
+  <section class="slide" style="background:var(--cream-2)">
+    <div class="kicker">PHASE 1</div>
+    <h1 style="font-size:3.3vw">阶段一 · 拥抱 SSD 与 RDMA</h1>
+    <p class="lead" style="margin-top:2.5vh;max-width:60vw">通过文件系统重构（§3.1）、用户态存储操作系统 USSOS（§3.2）与动态环境下的 SLA 保障（§3.3），在高吞吐、高 IOPS 的同时守住 100µs 级延迟。</p>
+    <div class="code-block" style="max-width:52vw">
+      <span class="c"># 阶段一三板斧</span><br>
+      <span class="o">rebuild</span> filesystem  <span class="c">→ 统一 append-only 持久层 + 自包含 chunk</span><br>
+      <span class="o">bypass</span>  kernel      <span class="c">→ 用户态 USSOS（RDMA+DPDK+SPDK）</span><br>
+      <span class="o">guard</span>   SLA         <span class="c">→ 追赶/持续写/备份读/黑名单</span>
+    </div>
+    <div class="idx">05</div>
+  </section>
+
+  <!-- 7 文件系统 -->
+  <section class="slide">
+    <div class="kicker">阶段一 · §3.1 文件系统</div>
+    <h2>FlatLogFile：<span class="em">统一的仅追加接口</span></h2>
+    <div class="two-col">
+      <div>
+        <ul>
+          <li><b>统一文件类型 FlatLogFile</b>：取代早期按服务定制的 LogFile/TempFile，只追加语义，天然契合 SSD 顺序写。</li>
+          <li><b>自包含 chunk 布局</b>：数据与元数据（chunk ID、长度、CRC）写在同一次操作里 —— 相比 Ext4 的"文件+元数据两次写"，<b>一次写入</b>即可。</li>
+          <li><b>重型客户端</b>：负责复制/EC 协议、重试（备份读）、探测分片服务器质量。</li>
+        </ul>
+      </div>
+      <div>
+        <div class="card">
+          <h3>元数据操作优化</h3>
+          <p><b>并行路径解析</b>（InfiniFS）：可预测目录 ID，客户端并行解析。</p>
+          <p style="margin-top:1vh"><b>可变长大 chunk</b>（1MB–2GB）：减少元数据数量，EBS 的 chunk 95 分位 64MB。</p>
+          <p style="margin-top:1vh"><b>批处理 + 推测预取 + 数据捎带</b>：灵感源自 QUIC，写入省一个 RTT。</p>
+        </div>
+      </div>
+    </div>
+    <div class="idx">06</div>
+  </section>
+
+  <!-- 8 USSOS -->
+  <section class="slide">
+    <div class="kicker">阶段一 · §3.2 用户态操作系统</div>
+    <h2>USSOS：<span class="em">内核旁路，榨干 SSD/RDMA</span></h2>
+    <div class="grid g3">
+      <div class="card"><h3>用户级内存管理</h3><p>统一网络栈(RDMA)与存储栈(DPDK/SPDK)；<b>运行至完成</b>线程模型 + 大页共享内存，实现<b>零拷贝</b>。</p></div>
+      <div class="card"><h3>用户空间调度</h3><p>心跳监控防任务阻塞、优先级队列保 QoS、<b>NAPI</b> 轮询/中断动态切换降 CPU。</p></div>
+      <div class="card"><h3>定制 USSFS</h3><p>仅追加语义，自定义 open/seal/append；<b>不用页缓存与日志</b>、轮询代替中断，日志回放重建元数据。</p></div>
+    </div>
+    <div class="code-block">
+      <span class="c">// 传统内核路径 vs USSOS</span><br>
+      kernel:  app → syscall → VFS → ext4 → pagecache → <span class="o">中断</span> → 多次拷贝<br>
+      USSOS :  app → <span class="g">用户态栈 (轮询 + 零拷贝 + 运行至完成)</span> → NIC/SSD
+    </div>
+    <p class="footnote">成效：阶段一实现毫秒级 P999 I/O 延迟；bug 修复从内核态的约 2 个月缩短到 USSFS 的几周。</p>
+    <div class="idx">07</div>
+  </section>
+
+  <!-- 9 SLA 保障 -->
+  <section class="slide">
+    <div class="kicker">阶段一 · §3.3 SLA 保障</div>
+    <h2>动态环境下的 <span class="em">五重容错</span></h2>
+    <div class="grid g2">
+      <div class="card"><h3><span class="tag">追赶 catch-up</span></h3><p>写抖动：<code>MinCopy</code> 个副本成功即向应用返回，慢副本留内存后台追；十余年零数据丢失。</p></div>
+      <div class="card"><h3><span class="tag">持续写入</span></h3><p>块故障：封存坏块、上报已写长度，换新块继续写，后台补副本。</p></div>
+      <div class="card"><h3><span class="tag">备份读取</span></h3><p>读抖动：响应迟迟不回就另发备份读，谁快用谁；动态定等待时长与次数。</p></div>
+      <div class="card"><h3><span class="tag">黑名单</span></h3><p>慢/坏节点：确定性 + 非确定性黑名单，按延迟概率拉黑，探测后放回；TCP/RDMA 各一份。</p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">280µs</span><span class="lbl">2018 双11 数据库访问延迟</span></div>
+      <div class="stat"><span class="num">&lt;1ms</span><span class="lbl">在线 EBS 写 P999</span></div>
+      <div class="stat"><span class="num">&lt;5ms</span><span class="lbl">在线搜索读 P999</span></div>
+    </div>
+    <div class="idx">08</div>
+  </section>
+
+  <!-- 10 阶段二 分节 -->
+  <section class="slide" style="background:var(--cream-2)">
+    <div class="kicker">PHASE 2</div>
+    <h1 style="font-size:3.3vw">阶段二 · 性能导向转型</h1>
+    <p class="lead" style="margin-top:2.5vh;max-width:60vw">2018 年起从"以容量为先"转向"以性能为先"。自研 <b>TaiShan</b> 存储服务器，网络从 25 Gbps 升到 100 Gbps —— 瓶颈随即从网络转移到<b>内存与 CPU</b>。</p>
+    <div class="flow" style="margin-top:3vh">
+      <div class="step" style="border-top:3px solid var(--blue)"><div class="n">§4.1</div><div class="t">网络瓶颈</div><div class="d">带宽扩展 + 流量优化</div></div>
+      <div class="step" style="border-top:3px solid var(--claude)"><div class="n">§4.2</div><div class="t">内存瓶颈</div><div class="d">RDCA 远程直接缓存访问</div></div>
+      <div class="step" style="border-top:3px solid var(--good)"><div class="n">§4.3</div><div class="t">CPU 瓶颈</div><div class="d">混合 RPC + CPU Wait + 硬件卸载</div></div>
+    </div>
+    <div class="idx">09</div>
+  </section>
+
+  <!-- 11 网络 -->
+  <section class="slide">
+    <div class="kicker">阶段二 · §4.1 网络</div>
+    <h2>扩带宽，更要 <span class="em">降流量放大</span></h2>
+    <div class="two-col">
+      <div>
+        <ul>
+          <li><b>带宽扩展</b>：25→100 Gbps，高性能 RNIC/光模块/交换机；从无损 RDMA 升级到<b>有损 RDMA</b>（禁用暂停帧，规避死锁与队头阻塞）。</li>
+          <li><b>EC 替代三副本</b>：流量放大从 6.375× 降到 4.875×；用 <code>Intel ISA-L</code> 把 EC 计算延迟较 Jerasure 降 2.5–3×。</li>
+          <li><b>数据压缩</b>：LZ4 压缩率约 50%，整体放大进一步降到 2.9×。</li>
+          <li><b>前后台带宽动态分配</b>：按昼夜/负载调阈值。</li>
+        </ul>
+      </div>
+      <div>
+        <div class="code-block" style="margin-top:0">
+          <span class="c"># EBS 文件写入的流量放大</span><br>
+          发送(1x) + 三副本(3x)<br>
+          + GC读(1x) + EC写(1.375x)<br>
+          = <span class="o">6.375×</span><br><br>
+          <span class="g">EC(4,2) 替换  →  4.875×</span><br>
+          <span class="g">+ LZ4 压缩    →  2.9375×</span>
+        </div>
+      </div>
+    </div>
+    <div class="idx">10</div>
+  </section>
+
+  <!-- 12 内存 RDCA -->
+  <section class="slide">
+    <div class="kicker">阶段二 · §4.2 内存</div>
+    <h2>RDCA：<span class="em">让数据不落内存</span></h2>
+    <p class="lead" style="margin-bottom:1.5vh">病根：100 Gbps 下网卡 DMA 与应用抢内存带宽 → 网卡抢不到 → PCIe 反压 → 丢包 → 误触发拥塞控制。</p>
+    <div class="flow">
+      <div class="step"><div class="n">STEP 1</div><div class="t">加小容量 DRAM</div><div class="d">用满内存通道 + NUMA</div></div>
+      <div class="step"><div class="n">STEP 2</div><div class="t">后台流量转 RDMA</div><div class="d">较 TCP 省约 75% 内存带宽</div></div>
+      <div class="step" style="border:2px solid var(--claude)"><div class="n">STEP 3</div><div class="t">RDCA（釜底抽薪）</div><div class="d">发送方直达接收方 LLC 缓存</div></div>
+    </div>
+    <div class="grid g3" style="margin-top:2vh">
+      <div class="card"><h3>缓存驻留缓冲池</h3><p>SRQ 收小消息 + 窗口限速读缓冲收大消息，缓冲区常驻缓存。</p></div>
+      <div class="card"><h3>Swift 缓存回收</h3><p>流水线并行 + 硬件卸载，加快处理、尽快腾出缓存。</p></div>
+      <div class="card"><h3>压力感知逃逸</h3><p>三级兜底：换缓冲→倒内存→打 ECN 发真实拥塞信号。</p></div>
+    </div>
+    <p class="footnote">洞察：数据离开网卡后平均仅在内存停留数百微秒，5MB 即可暂存 → 用 12MB LLC（20%）把内存带宽消耗降约 <b>89%</b>，吞吐 +9%。2022 年底上线。</p>
+    <div class="idx">11</div>
+  </section>
+
+  <!-- 13 CPU -->
+  <section class="slide">
+    <div class="kicker">阶段二 · §4.3 CPU</div>
+    <h2>三种"省 CPU"<span class="em">哲学</span></h2>
+    <div class="grid g3" style="margin-top:1.5vh">
+      <div class="card"><h3>混合 RPC</h3><p><b>消除不必要的工作</b>：数据路径改用 <code>FlatBuffer</code> 式结构免序列化，控制路径保留 <code>Protobuf</code>。每核吞吐 <b>+59%</b>。</p></div>
+      <div class="card"><h3>CPU Wait</h3><p><b>消除无效占用</b>：轮询线程用 <code>monitor/mwait</code> 睡眠，不干扰同核另一超线程。吞吐 <b>+31.6%</b>。</p></div>
+      <div class="card"><h3>硬件卸载</h3><p><b>交给更合适的执行者</b>：压缩→FPGA（省约 10 核）、CRC→RDMA 网卡（省 30% CPU）。</p></div>
+    </div>
+    <p class="lead" style="margin-top:3vh">即便优化了网络与内存，100 Gbps 下吞吐仍只到理论值的 <b style="color:var(--claude)">80%</b> —— 序列化、压缩、CRC 把 CPU 变成了最后的瓶颈。</p>
+    <div class="idx">12</div>
+  </section>
+
+  <!-- 14 NETPSN 六阶段 -->
+  <section class="slide">
+    <div class="kicker">阶段二 · §4.4 评估</div>
+    <h2>每节点有效吞吐 <span class="em">从 1 到 6.1</span></h2>
+    <div class="flow" style="margin-top:2vh">
+      <div class="step"><div class="n">P1</div><div class="t">1.0</div><div class="d">2×25Gbps + 4TB SSD 基线</div></div>
+      <div class="step"><div class="n">P2</div><div class="t">1.7</div><div class="d">100Gbps，但内存带宽接近上限</div></div>
+      <div class="step"><div class="n">P3</div><div class="t">2.0</div><div class="d">内存优化（§4.2）解丢包</div></div>
+      <div class="step"><div class="n">P4</div><div class="t">3.3</div><div class="d">PCIe Gen4，2×100Gbps（受流量放大限制）</div></div>
+      <div class="step"><div class="n">P5</div><div class="t">5.0</div><div class="d">EC + 压缩降放大（CPU 吃紧）</div></div>
+      <div class="step" style="border:2px solid var(--claude)"><div class="n">P6</div><div class="t">6.1</div><div class="d">硬件卸载解 CPU 瓶颈</div></div>
+    </div>
+    <p class="lead" style="margin-top:3.5vh">每一次硬件翻倍，收益都没有翻倍 —— 新瓶颈紧接着浮现。性能是在<b>网络、内存、CPU 的接力式攻坚</b>中一点点逼出来的。</p>
+    <div class="idx">13</div>
+  </section>
+
+  <!-- 15 运营经验 -->
+  <section class="slide">
+    <div class="kicker">运营经验 · §5</div>
+    <h2>运行周期 + <span class="em">真实故障现场</span></h2>
+    <div class="flow" style="margin-top:1vh">
+      <div class="step"><div class="t">规划</div><div class="d">可行性/成本/合规</div></div>
+      <div class="step"><div class="t">开发</div><div class="d">—</div></div>
+      <div class="step"><div class="t">测试</div><div class="d">模板化准入测试解异构互操作</div></div>
+      <div class="step"><div class="t">部署</div><div class="d">按集群逐个灰度</div></div>
+      <div class="step"><div class="t">监控</div><div class="d">1秒粒度 + AI 根因闭环</div></div>
+    </div>
+    <h3 style="font-size:1.4vw;color:var(--ink);margin:3vh 0 1vh">五个案例的共性教训</h3>
+    <div class="grid g2">
+      <div class="card"><h3>硬件也会"撒谎"</h3><p>CPU 静默错误靠多层 CRC 才揪出；三家供应商内存带宽差 <b>57%</b>（RDCA 的起源）。</p></div>
+      <div class="card"><h3>优化会反噬</h3><p>2019 双11 的"主动拉取异常节点信息"，到 2020 异常节点激增时反而拖垮客户端 → 机制要能关、要设上限。</p></div>
+    </div>
+    <div class="idx">14</div>
+  </section>
+
+  <!-- 16 启示 -->
+  <section class="slide">
+    <div class="kicker">启示 · §6</div>
+    <h2>十年沉淀下来的 <span class="em">是一套"权衡"</span></h2>
+    <div class="grid g2">
+      <div class="card"><h3>用户态系统</h3><p>更易开发运维（bug 修复周期大幅缩短），但要<b>向内核学习</b>内存/调度/故障处理；收益不限于 SSD，HDD 同样受益。</p></div>
+      <div class="card"><h3>性能 vs 成本</h3><p>加硬件见效快但<b>不可持续</b>；必须同时投入软件优化（流量、资源利用率）。</p></div>
+      <div class="card"><h3>PMem 的教训</h3><p>曾做出 30µs EBS，却因 Intel 停产被迫重估 → 押注新硬件要先想好<b>可替代性</b>。</p></div>
+      <div class="card"><h3>硬件卸载</h3><p>压缩卸载花了 2 年、20 人；但服务能力 +50%，2022 起 200Gbps 集群默认开启。</p></div>
+    </div>
+    <div class="idx">15</div>
+  </section>
+
+  <!-- 17 结束 -->
+  <section class="slide end">
+    <div class="kicker">结论</div>
+    <h2>不止于容量 —— <span class="em">More Than Capacity</span></h2>
+    <ul style="margin-top:1vh">
+      <li>盘古顺应 <b>SSD/RDMA 硬件浪潮</b>与<b>性能导向业务转型</b>，演进为 100µs 级高性能、高可靠存储底座。</li>
+      <li>核心方法论：<b>仅追加统一持久层</b> + <b>用户态内核旁路</b> + <b>网络/内存/CPU 接力攻坚</b> + <b>容错 SLA 保障</b>。</li>
+      <li>真正的价值在于对一连串<b>工程权衡</b>的持续管理，以及坦诚的运营教训。</li>
+    </ul>
+    <div class="code-block" style="max-width:56vw;margin-top:3vh">
+      <span class="c"># 一句话</span><br>
+      <span class="o">capacity-first</span>  <span class="c">→</span>  <span class="g">performance-first</span><br>
+      <span class="c"># 从"存得下"到"又快又稳又省"</span>
+    </div>
+    <p style="margin-top:auto;padding-top:3vh;font-family:ui-monospace,monospace;font-size:1vw;color:#7D7A72">
+      FAST '23 · usenix.org/conference/fast23/presentation/li-qiang-deployed
+    </p>
+    <div class="idx" style="color:#3a3936">16</div>
+  </section>
+
+</div>
+
+<div class="footer-mark">PANGU · ALIBABA · FAST '23 · 性能导向演进</div>
+<div class="controls" aria-label="幻灯片控制">
+  <button id="prev" aria-label="上一页" title="上一页">←</button>
+  <span id="pageNumber" class="page-number">01 / 17</span>
+  <button id="next" aria-label="下一页" title="下一页">→</button>
+</div>
+<div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  const prevButton=document.getElementById('prev');
+  const nextButton=document.getElementById('next');
+  const pageNumber=document.getElementById('pageNumber');
+  const progressBar=document.getElementById('progressBar');
+  let current=0;
+  const pad=n=>String(n).padStart(2,'0');
+  function showSlide(index){
+    current=Math.max(0,Math.min(index,slides.length-1));
+    slides.forEach((slide,i)=>{
+      const active=i===current;
+      slide.classList.toggle('active',active);
+      slide.setAttribute('aria-hidden',String(!active));
+    });
+    pageNumber.textContent=`${pad(current+1)} / ${pad(slides.length)}`;
+    progressBar.style.width=`${((current+1)/slides.length)*100}%`;
+    prevButton.disabled=current===0;
+    nextButton.disabled=current===slides.length-1;
+    history.replaceState(null,'',`#${current+1}`);
+  }
+  prevButton.addEventListener('click',()=>showSlide(current-1));
+  nextButton.addEventListener('click',()=>showSlide(current+1));
+  document.addEventListener('keydown',event=>{
+    if(['ArrowRight','PageDown','Enter',' '].includes(event.key)){event.preventDefault();showSlide(current+1);}
+    else if(['ArrowLeft','PageUp','Backspace'].includes(event.key)){event.preventDefault();showSlide(current-1);}
+    else if(event.key==='Home'){showSlide(0);}
+    else if(event.key==='End'){showSlide(slides.length-1);}
+    else if(event.key==='f'||event.key==='F'){
+      if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+  });
+  const initial=Number.parseInt(location.hash.slice(1),10);
+  showSlide(Number.isFinite(initial)?initial-1:0);
+</script>
+</body>
+</html>

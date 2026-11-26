@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 12 1128 816" width="1128" height="816" role="img" aria-label="删除墓碑如何拖慢 LIST">
+  <defs>
+    <marker id="tb-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ff8d9a"/>
+    </marker>
+    <marker id="tb-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#65d7dc"/>
+    </marker>
+
+    <!-- 墓碑单元格：每 12px 一个，带一个 × -->
+    <pattern id="tomb" width="12" height="46" patternUnits="userSpaceOnUse">
+      <rect width="12" height="46" fill="#0d1520"/>
+      <rect x="1" y="1" width="10" height="44" fill="#1b2431" stroke="#2b3745" stroke-width=".6"/>
+      <path d="M3.6 18 L8.4 27 M8.4 18 L3.6 27" stroke="#4d5f74" stroke-width="1.3" stroke-linecap="round"/>
+    </pattern>
+  </defs>
+
+  <style>
+    .t   { font-family:"Noto Sans SC","PingFang SC",sans-serif; }
+    .kick{ font:700 15px "JetBrains Mono",monospace; letter-spacing:.1em; }
+    .sec { font:600 19px "Noto Sans SC","PingFang SC",sans-serif; fill:#f3f7fd; }
+    .lb  { font:700 15px "Noto Sans SC","PingFang SC",sans-serif; fill:#dbe9fb; }
+    .bd  { font:13px "Noto Sans SC","PingFang SC",sans-serif; fill:#c3d4e8; }
+    .mn  { font:12px "JetBrains Mono",monospace; fill:#a9bad0; }
+    .ax  { font:12px "JetBrains Mono",monospace; fill:#7d8ea6; }
+    .big { font:700 15px "JetBrains Mono",monospace; }
+  </style>
+
+  <!-- 背景：独立打开时可读；嵌进 deck 若与渐变有色差，删掉这一行即可 -->
+  <rect width="1200" height="830" fill="#08111f"/>
+
+  <text class="kick" x="40" y="42" fill="#ff8d9a">TOMBSTONE</text>
+  <text class="sec t" x="152" y="42">在 LSM 上，删除不是减法 —— 它是一次写入</text>
+  <text class="mn" x="40" y="70">B-tree：从页里移除条目，空间立刻可复用　│　LSM：写一个墓碑，且必须保留到 compaction 合并掉它遮盖的所有旧版本</text>
+
+  <!-- ══════════ 1. 删除是加法 ══════════ -->
+  <text class="lb t" x="40" y="118">批量删除一个前缀之后</text>
+
+  <!-- 删除前 -->
+  <g>
+    <rect x="60" y="134" width="300" height="40" fill="#0d1520" stroke="#3c5876"/>
+    <rect x="61"  y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <rect x="111" y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <rect x="161" y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <rect x="211" y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <rect x="261" y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <rect x="311" y="135" width="48" height="38" fill="rgba(101,215,220,.22)" stroke="#65d7dc" stroke-width=".8"/>
+    <text class="ax" x="60" y="192">删除前 · 6 个活行</text>
+  </g>
+
+  <path d="M382 154 H438" stroke="#ff8d9a" stroke-width="2.5" marker-end="url(#tb-red)"/>
+  <text class="mn" x="410" y="146" text-anchor="middle" fill="#ff8d9a">DELETE ×6</text>
+
+  <!-- 删除后 -->
+  <g>
+    <rect x="460" y="134" width="300" height="40" fill="url(#tomb)" stroke="#3c5876"/>
+    <text class="ax" x="460" y="192">删除后 · 6 个墓碑（活行 0）</text>
+  </g>
+
+  <text class="bd t" x="800" y="146">条目数<tspan fill="#ff8d9a" font-weight="700">没有变少</tspan>，</text>
+  <text class="bd t" x="800" y="168">只是每一条都多了一个</text>
+  <text class="bd t" x="800" y="190">「已删除」标记等着被回收。</text>
+
+  <line x1="40" y1="222" x2="1160" y2="222" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ 2. 墓碑荒漠（主视觉） ══════════ -->
+  <text class="kick" x="40" y="258" fill="#ffd080">RANGE SCAN</text>
+  <text class="sec t" x="160" y="258">删除在字典序上是<tspan fill="#ffd080" font-weight="700">连成一片</tspan>的，于是墓碑堆成荒漠 —— 而 LIST 恰好要横穿它</text>
+
+  <!-- LIST 扫描箭头 -->
+  <path d="M60 306 H1136" stroke="#ff8d9a" stroke-width="2.5" marker-end="url(#tb-red)"/>
+  <text class="mn" x="66" y="296" fill="#ff8d9a">LIST prefix=logs/2026-08/  limit=1000  →  逐条读、逐条判断、逐条跳过</text>
+
+  <!-- key 空间条：整片墓碑 + 少数活行 -->
+  <g>
+    <rect x="60" y="322" width="1080" height="46" fill="url(#tomb)"/>
+    <rect x="60" y="322" width="1080" height="46" fill="none" stroke="#3c5876" stroke-width="1.5"/>
+    <!-- 活行 -->
+    <rect x="192"  y="323" width="10" height="44" fill="#65d7dc"/>
+    <rect x="408"  y="323" width="10" height="44" fill="#65d7dc"/>
+    <rect x="612"  y="323" width="10" height="44" fill="#65d7dc"/>
+    <rect x="816"  y="323" width="10" height="44" fill="#65d7dc"/>
+    <rect x="1032" y="323" width="10" height="44" fill="#65d7dc"/>
+  </g>
+
+  <text class="ax" x="60" y="390">← 一段被 lifecycle 整批过期 / 用户清理掉的连续 key 区间 →</text>
+  <text class="ax" x="1140" y="390" text-anchor="end">key 字典序 →</text>
+
+  <!-- 图例 -->
+  <g>
+    <rect x="60" y="404" width="12" height="14" fill="#65d7dc"/>
+    <text class="bd t" x="80" y="416">活行（要返回给用户的）</text>
+    <rect x="250" y="404" width="12" height="14" fill="#1b2431" stroke="#2b3745"/>
+    <path d="M252.6 407 L259.4 415 M259.4 407 L252.6 415" stroke="#4d5f74" stroke-width="1.3"/>
+    <text class="bd t" x="270" y="416">墓碑（已删除，但必须读到才能跳过）</text>
+  </g>
+
+  <!-- punchline -->
+  <rect x="60" y="436" width="1080" height="76" rx="10" fill="rgba(255,141,154,.09)" stroke="#ff8d9a"/>
+  <text class="bd t" x="82" y="464" style="font:13.5px 'Noto Sans SC',sans-serif"><tspan class="big" fill="#ff8d9a">limit 限制的是返回的活行数，不是扫描过的条目数。</tspan></text>
+  <text class="bd t" x="82" y="490" style="font:13.5px 'Noto Sans SC',sans-serif">前面躺着 5 万个墓碑，就要扫 5 万条才凑出 1000 行 —— 服务端做了 50 倍的工作，客户端只看到「LIST 变慢了」。分页更糟：<tspan fill="#ffd080" font-weight="700">每一页都重新付一次</tspan>。</text>
+
+  <line x1="40" y1="542" x2="1160" y2="542" stroke="rgba(150,195,239,.2)"/>
+
+  <!-- ══════════ 3. 三层墓碑 ══════════ -->
+  <text class="kick" x="40" y="578" fill="#82b9ff">LAYERS</text>
+  <text class="sec t" x="122" y="578">同一次删除，最多留下三层标记 —— 性质不同，可削减的余地也不同</text>
+
+  <!-- header -->
+  <text class="ax" x="76"  y="606">层</text>
+  <text class="ax" x="392" y="606">为什么存在</text>
+  <text class="ax" x="800" y="606">能否减少</text>
+
+  <!-- L1 -->
+  <rect x="60" y="616" width="1080" height="42" rx="8" fill="#132842" stroke="#3c5876"/>
+  <text class="lb t" x="76" y="643">① API delete marker</text>
+  <text class="bd t" x="392" y="643">产品语义：versioning 下的误删恢复、合规留存</text>
+  <text class="bd t" x="800" y="643" fill="#a9bad0">不能 —— 但可清理「过期的 delete marker」</text>
+
+  <!-- L2 -->
+  <rect x="60" y="666" width="1080" height="42" rx="8" fill="#123447" stroke="#65d7dc" stroke-width="2"/>
+  <text class="lb t" x="76" y="693" fill="#65d7dc">② 事务多版本</text>
+  <text class="bd t" x="392" y="693">MVCC 快照隔离，旧版本标记删除等 GC</text>
+  <text class="bd t" x="800" y="693" fill="#8de0b5" style="font:700 13px 'Noto Sans SC',sans-serif">可以 —— 内存 MVCC，下沉时只留最新版本</text>
+
+  <!-- L3 -->
+  <rect x="60" y="716" width="1080" height="42" rx="8" fill="#132842" stroke="#3c5876"/>
+  <text class="lb t" x="76" y="743">③ LSM 墓碑</text>
+  <text class="bd t" x="392" y="743">RocksDB 把删除视为特殊写入，等 compaction</text>
+  <text class="bd t" x="800" y="743" fill="#a9bad0">不能 —— 只能加速回收（优先 compaction 高墓碑文件）</text>
+
+  <!-- 收口 -->
+  <rect x="60" y="776" width="1080" height="38" rx="9" fill="rgba(141,224,181,.08)" stroke="#8de0b5"/>
+  <text class="bd t" x="82" y="801" style="font:13.5px 'Noto Sans SC',sans-serif">②③ 叠加 → <tspan fill="#ff8d9a" font-weight="700">垃圾滞留时间倍增</tspan>。治理四方向里，前三个是「更快清理」，只有内存 MVCC 是<tspan fill="#8de0b5" font-weight="700">「根本不产生那一层」</tspan> —— 治疗与预防之别。</text>
+</svg>
